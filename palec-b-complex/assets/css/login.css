@@ -1,0 +1,35 @@
+/**
+ * Palec.net B-Complex — login screen tweaks.
+ */
+
+body.login {
+	background: #f0f2f5;
+}
+
+body.login #login {
+	padding-top: 6vh;
+}
+
+body.login form {
+	border: 1px solid #d8dde6;
+	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+	border-radius: 4px;
+}
+
+body.login .palec-login-field label {
+	display: block;
+	margin-bottom: 0.35em;
+}
+
+body.login .button-primary {
+	background: #1e293b;
+	border-color: #1e293b;
+	text-shadow: none;
+	box-shadow: none;
+}
+
+body.login .button-primary:hover,
+body.login .button-primary:focus {
+	background: #0f172a;
+	border-color: #0f172a;
+}

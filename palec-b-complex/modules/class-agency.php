@@ -1,0 +1,168 @@
+<?php
+/**
+ * Agency branding, dashboard, menu locks, plugin deactivation locks.
+ *
+ * @package Palec_B_Complex
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Agency module.
+ */
+class Palec_Agency {
+
+	/**
+	 * Hook registrations.
+	 */
+	public function __construct() {
+		add_action( 'login_enqueue_scripts', array( $this, 'enqueue_login_assets' ) );
+		add_filter( 'login_headerurl', array( $this, 'login_logo_url' ) );
+		add_filter( 'login_headertext', array( $this, 'login_logo_text' ) );
+
+		add_action( 'wp_dashboard_setup', array( $this, 'setup_dashboard' ) );
+		add_action( 'admin_menu', array( $this, 'hide_menus' ), 999 );
+		add_filter( 'plugin_action_links', array( $this, 'lock_plugin_actions' ), 10, 2 );
+	}
+
+	/**
+	 * Protected user IDs.
+	 *
+	 * @return int[]
+	 */
+	private function protected_ids() {
+		return Palec_Settings::get_protected_users();
+	}
+
+	/**
+	 * Whether current user is a protected agency account.
+	 *
+	 * @return bool
+	 */
+	private function current_is_protected() {
+		$ids = $this->protected_ids();
+		if ( empty( $ids ) ) {
+			// No protected list configured — do not hide menus from anyone.
+			return true;
+		}
+		return in_array( (int) get_current_user_id(), $ids, true );
+	}
+
+	/**
+	 * Login screen CSS / logo.
+	 */
+	public function enqueue_login_assets() {
+		wp_enqueue_style(
+			'palec-login',
+			PALEC_URL . 'assets/css/login.css',
+			array(),
+			PALEC_VERSION
+		);
+
+		$logo = Palec_Settings::get_login_logo_url();
+		if ( $logo ) {
+			$css = sprintf(
+				'body.login h1 a{background-image:url(%s)!important;background-size:contain;width:240px;height:80px;}',
+				esc_url( $logo )
+			);
+			wp_add_inline_style( 'palec-login', $css );
+		}
+	}
+
+	/**
+	 * Login logo link.
+	 *
+	 * @return string
+	 */
+	public function login_logo_url() {
+		return home_url( '/' );
+	}
+
+	/**
+	 * Login logo title.
+	 *
+	 * @return string
+	 */
+	public function login_logo_text() {
+		return get_bloginfo( 'name' );
+	}
+
+	/**
+	 * Replace default dashboard widgets with agency panel.
+	 */
+	public function setup_dashboard() {
+		remove_meta_box( 'dashboard_primary', 'dashboard', 'side' );
+		remove_meta_box( 'dashboard_quick_press', 'dashboard', 'side' );
+		remove_meta_box( 'dashboard_site_health', 'dashboard', 'normal' );
+
+		wp_add_dashboard_widget(
+			'palec_support_widget',
+			__( 'Podpora — palec.net', 'palec-b-complex' ),
+			array( $this, 'render_support_widget' )
+		);
+	}
+
+	/**
+	 * Support widget markup.
+	 */
+	public function render_support_widget() {
+		$email = 'info@palec.net';
+		?>
+		<p><?php esc_html_e( 'Potřebujete pomoct s webem? Ozvěte se nám.', 'palec-b-complex' ); ?></p>
+		<p>
+			<strong><?php esc_html_e( 'E-mail:', 'palec-b-complex' ); ?></strong>
+			<a href="<?php echo esc_url( 'mailto:' . $email ); ?>"><?php echo esc_html( $email ); ?></a><br />
+			<strong><?php esc_html_e( 'Web:', 'palec-b-complex' ); ?></strong>
+			<a href="https://palec.net" target="_blank" rel="noopener noreferrer">palec.net</a>
+		</p>
+		<p class="description">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: %s: plugin version */
+					__( 'Palec.net B-Complex %s', 'palec-b-complex' ),
+					PALEC_VERSION
+				)
+			);
+			?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Hide sensitive menus from non-protected admins.
+	 */
+	public function hide_menus() {
+		if ( $this->current_is_protected() ) {
+			return;
+		}
+
+		remove_menu_page( 'tools.php' );
+		remove_submenu_page( 'themes.php', 'theme-editor.php' );
+		remove_submenu_page( 'plugins.php', 'plugin-editor.php' );
+		remove_submenu_page( 'themes.php', 'themes.php' );
+	}
+
+	/**
+	 * Remove Deactivate for locked plugins.
+	 *
+	 * @param array  $actions     Action links.
+	 * @param string $plugin_file Plugin basename.
+	 * @return array
+	 */
+	public function lock_plugin_actions( $actions, $plugin_file ) {
+		if ( $this->current_is_protected() ) {
+			return $actions;
+		}
+
+		$locked = Palec_Settings::get_locked_plugins();
+
+		if ( in_array( $plugin_file, $locked, true ) ) {
+			unset( $actions['deactivate'] );
+		}
+
+		return $actions;
+	}
+}

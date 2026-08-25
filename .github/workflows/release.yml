@@ -1,0 +1,40 @@
+name: Release plugin ZIP
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build palec-b-complex.zip
+        run: |
+          mkdir -p dist
+          if [ -f palec-b-complex.php ]; then
+            mkdir -p dist/palec-b-complex
+            rsync -a \
+              --exclude '.git' \
+              --exclude '.github' \
+              --exclude 'dist' \
+              ./ dist/palec-b-complex/
+          elif [ -f palec-b-complex/palec-b-complex.php ]; then
+            rsync -a palec-b-complex/ dist/palec-b-complex/
+          else
+            echo "Cannot find palec-b-complex.php" >&2
+            exit 1
+          fi
+          cd dist
+          zip -r palec-b-complex.zip palec-b-complex
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/palec-b-complex.zip
+          generate_release_notes: true

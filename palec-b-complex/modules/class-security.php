@@ -1,0 +1,85 @@
+<?php
+/**
+ * Security hardening: XML-RPC, user enumeration, REST users, version leak, file edit.
+ * Application Passwords are a separate setting (see Palec_Settings::is_application_passwords_allowed).
+ *
+ * @package Palec_B_Complex
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Core security module.
+ */
+class Palec_Security {
+
+	/**
+	 * Hook registrations.
+	 */
+	public function __construct() {
+		add_filter( 'xmlrpc_enabled', '__return_false' );
+
+		add_action( 'template_redirect', array( $this, 'disable_author_archives' ) );
+		add_filter( 'rest_endpoints', array( $this, 'restrict_users_rest_route' ) );
+
+		add_filter( 'the_generator', '__return_empty_string' );
+		remove_action( 'wp_head', 'wp_generator' );
+		add_filter( 'style_loader_src', array( $this, 'remove_version_query' ), 15 );
+		add_filter( 'script_loader_src', array( $this, 'remove_version_query' ), 15 );
+
+		if ( ! defined( 'DISALLOW_FILE_EDIT' ) ) {
+			define( 'DISALLOW_FILE_EDIT', true );
+		}
+	}
+
+	/**
+	 * Redirect author archives to the homepage (user enumeration).
+	 */
+	public function disable_author_archives() {
+		if ( is_author() ) {
+			wp_safe_redirect( home_url( '/' ), 301 );
+			exit;
+		}
+
+		// Block ?author=N enumeration before the archive template loads.
+		if ( isset( $_GET['author'] ) && is_numeric( $_GET['author'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			wp_safe_redirect( home_url( '/' ), 301 );
+			exit;
+		}
+	}
+
+	/**
+	 * Remove /wp/v2/users endpoints for users without list_users.
+	 *
+	 * @param array $endpoints REST endpoints.
+	 * @return array
+	 */
+	public function restrict_users_rest_route( $endpoints ) {
+		if ( current_user_can( 'list_users' ) ) {
+			return $endpoints;
+		}
+
+		foreach ( array_keys( $endpoints ) as $route ) {
+			if ( preg_match( '#^/wp/v2/users#', $route ) ) {
+				unset( $endpoints[ $route ] );
+			}
+		}
+
+		return $endpoints;
+	}
+
+	/**
+	 * Strip ?ver= from asset URLs (hides WP version).
+	 *
+	 * @param string $src Asset URL.
+	 * @return string
+	 */
+	public function remove_version_query( $src ) {
+		if ( is_string( $src ) && strpos( $src, 'ver=' ) !== false ) {
+			$src = remove_query_arg( 'ver', $src );
+		}
+		return $src;
+	}
+}

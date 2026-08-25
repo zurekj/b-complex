@@ -1,0 +1,63 @@
+# Palec.net B-Complex
+
+**Verze:** 1.4.4
+
+Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
+
+## SEO / GSC — co je a není možné
+
+| Požadavek | Stav v B-Complex |
+|-----------|------------------|
+| WP obsah vs počet URL v sitemap | Ano — modul SEO inventura (alert jen při problému) |
+| GSC „kolik je indexováno“ vs WP | Oficiální API **nemá** spolehlivý agregát; potřeba OAuth/service account + URL Inspection (kvóty) — zatím ne |
+| GSC poor / needs improvement / canonical | Zůstává v GSC UI; budoucí volitelné napojení |
+| AI crawlery allow/block | Ano — robots.txt |
+| Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
+| LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
+
+## Nové v 1.4.4
+
+- Aktualizace z privátního GitHubu `zurekj/b-complex` (Plugin Update Checker). Token jen v `wp-config.php` jako `PALEC_GITHUB_TOKEN`. InfiniteWP čte stejný kanál jako WP admin.
+
+## Aktualizace (GitHub)
+
+Plugin **není** na wordpress.org. Novou verzi pozná z GitHub Release (tag `v1.4.5` + asset `palec-b-complex.zip`).
+
+1. Na každém webu v `wp-config.php` (nad `That's all, stop editing!`):
+
+```php
+define( 'PALEC_GITHUB_TOKEN', 'github_pat_…' );
+```
+
+Fine-grained PAT: jen repo `zurekj/b-complex`, oprávnění **Contents: Read**. Token do ZIPu pluginu nedávejte.
+
+2. První nasazení 1.4.4 je ruční (ZIP / InfiniteWP overwrite). Další verze už uvidíte v Pluginech i v InfiniteWP.
+
+3. Vydání nové verze: zvedněte `Version` v `palec-b-complex.php`, push, tag `vX.Y.Z`. GitHub Action přiloží správně zabalený ZIP. Repo může mít v kořeni soubory pluginu, nebo složku `palec-b-complex/`.
+
+4. Nesmí to běžet jako mu-plugin — WordPress ani InfiniteWP mu-plugins neupdatují.
+
+Lokálně vypnete kontrolu: `define( 'PALEC_DISABLE_UPDATER', true );`
+
+## Nové v 1.4.3
+
+- Application Passwords (REST API) jsou oddělené od Základní bezpečnosti: XML-RPC a výpis uživatelů zůstávají vypnuté, aplikační hesla lze povolit zvlášť (výchozí: vypnuto)
+
+## Nové v 1.4.2
+
+- Remote monitor: Site Health z cronu už nenačítá chybějící `wp_check_php_version()` (FATAL na `wp-cron.php`)
+
+## Nové v 1.4.1
+
+- Skrýt admin hlášky pluginů/šablon pro ne-master účty (jeden přepínač)
+
+## Nové v 1.4.0
+
+- AI crawlery, Schema/FAQ, SEO inventura  
+
+
+## Instalace
+
+```powershell
+Compress-Archive -Path ".\palec-b-complex" -DestinationPath ".\palec-b-complex.zip" -Force
+```

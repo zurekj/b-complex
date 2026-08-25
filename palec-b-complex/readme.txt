@@ -1,0 +1,21 @@
+=== Palec.net B-Complex ===
+Contributors: palecnet
+Stable tag: 1.4.4
+Requires at least: 5.8
+Tested up to: 6.8
+Requires PHP: 7.4
+License: GPLv2 or later
+
+Agenturní plugin pro bezpečnost, odlehčení a správu klientských WordPress webů.
+
+== Description ==
+
+Privátní agenturní plugin. Aktualizace jdou z GitHub Releases (zurekj/b-complex), ne z wordpress.org.
+
+== Changelog ==
+
+= 1.4.4 =
+* Aktualizace z privátního GitHub repozitáře (token v wp-config.php)
+
+= 1.4.3 =
+* Application Passwords oddělené od základní bezpečnosti
