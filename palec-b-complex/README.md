@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-**Verze:** 1.5.1
+**Verze:** 1.5.2
 
 Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
 
@@ -14,6 +14,10 @@ Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nast
 | AI crawlery allow/block | Ano — robots.txt |
 | Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
 | LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
+
+## Nové v 1.5.2
+
+- Editor souborů šablon a pluginů se vypíná přes oprávnění, ne konstantou `DISALLOW_FILE_EDIT`. Kvůli ní GP Premium přestal v Elements spouštět PHP a vypisoval ho do stránky.
 
 ## Nové v 1.5.1
 

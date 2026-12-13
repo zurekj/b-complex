@@ -32,9 +32,24 @@ class Palec_Security {
 		add_filter( 'style_loader_src', array( $this, 'remove_version_query' ), 15 );
 		add_filter( 'script_loader_src', array( $this, 'remove_version_query' ), 15 );
 
-		if ( ! defined( 'DISALLOW_FILE_EDIT' ) ) {
-			define( 'DISALLOW_FILE_EDIT', true );
+		add_filter( 'map_meta_cap', array( $this, 'disallow_file_edit' ), 10, 2 );
+	}
+
+	/**
+	 * Block the theme/plugin file editors, as core does for DISALLOW_FILE_EDIT.
+	 *
+	 * The constant itself is not defined on purpose: GP Premium reads it too and
+	 * stops running PHP in its Elements, printing the code into the page instead.
+	 *
+	 * @param string[] $caps Required primitive capabilities.
+	 * @param string   $cap  Capability being checked.
+	 * @return string[]
+	 */
+	public function disallow_file_edit( $caps, $cap ) {
+		if ( in_array( $cap, array( 'edit_files', 'edit_plugins', 'edit_themes' ), true ) ) {
+			return array( 'do_not_allow' );
 		}
+		return $caps;
 	}
 
 	/**
