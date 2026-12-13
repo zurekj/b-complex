@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-**Verze:** 1.5.0
+**Verze:** 1.5.1
 
 Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
 
@@ -14,6 +14,10 @@ Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nast
 | AI crawlery allow/block | Ano — robots.txt |
 | Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
 | LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
+
+## Nové v 1.5.1
+
+- Přihlašovací jména už neprozradí adresa `/?author=1`, sitemapa uživatelů ani oEmbed.
 
 ## Nové v 1.5.0
 

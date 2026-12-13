@@ -21,7 +21,10 @@ class Palec_Security {
 	public function __construct() {
 		add_filter( 'xmlrpc_enabled', '__return_false' );
 
-		add_action( 'template_redirect', array( $this, 'disable_author_archives' ) );
+		// Before core redirect_canonical() (priority 10), which would reveal the username.
+		add_action( 'template_redirect', array( $this, 'disable_author_archives' ), 1 );
+		add_filter( 'wp_sitemaps_add_provider', array( $this, 'remove_users_sitemap' ), 10, 2 );
+		add_filter( 'oembed_response_data', array( $this, 'remove_oembed_author' ) );
 		add_filter( 'rest_endpoints', array( $this, 'restrict_users_rest_route' ) );
 
 		add_filter( 'the_generator', '__return_empty_string' );
@@ -48,6 +51,28 @@ class Palec_Security {
 			wp_safe_redirect( home_url( '/' ), 301 );
 			exit;
 		}
+	}
+
+	/**
+	 * Drop the core users sitemap (lists author slugs).
+	 *
+	 * @param WP_Sitemaps_Provider|false $provider Provider.
+	 * @param string                     $name     Provider name.
+	 * @return WP_Sitemaps_Provider|false
+	 */
+	public function remove_users_sitemap( $provider, $name ) {
+		return 'users' === $name ? false : $provider;
+	}
+
+	/**
+	 * Drop author name and archive URL from oEmbed responses.
+	 *
+	 * @param array $data Response data.
+	 * @return array
+	 */
+	public function remove_oembed_author( $data ) {
+		unset( $data['author_name'], $data['author_url'] );
+		return $data;
 	}
 
 	/**
