@@ -99,6 +99,7 @@ class Palec_Settings {
 			'seo_inventory_min_ratio'   => 0.35,
 			'hide_admin_notices'        => 1,
 			'allow_application_passwords' => 0,
+			'auto_update'               => 1,
 		);
 	}
 
@@ -273,11 +274,20 @@ class Palec_Settings {
 	}
 
 	/**
-	 * Whether email 2FA is enabled.
+	 * Whether email 2FA is enforced: switched on and outbound mail is proven.
 	 *
 	 * @return bool
 	 */
 	public static function is_2fa_enabled() {
+		return self::is_2fa_requested() && Palec_Mail_Verification::allows_2fa();
+	}
+
+	/**
+	 * Whether email 2FA is switched on (it may still wait for mail verification).
+	 *
+	 * @return bool
+	 */
+	public static function is_2fa_requested() {
 		if ( defined( 'PALEC_DISABLE_2FA' ) ) {
 			return ! PALEC_DISABLE_2FA;
 		}
@@ -451,6 +461,7 @@ class Palec_Settings {
 		}
 
 		$output['enable_2fa']            = ! empty( $input['enable_2fa'] ) ? 1 : 0;
+		$output['auto_update']           = ! empty( $input['auto_update'] ) ? 1 : 0;
 		$output['enable_lightbox']       = ! empty( $input['enable_lightbox'] ) ? 1 : 0;
 		$output['allow_application_passwords'] = ! empty( $input['allow_application_passwords'] ) ? 1 : 0;
 		$output['db_cleanup_auto']       = ! empty( $input['db_cleanup_auto'] ) ? 1 : 0;

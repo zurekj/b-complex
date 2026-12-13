@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-**Verze:** 1.4.4
+**Verze:** 1.5.0
 
 Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
 
@@ -15,23 +15,27 @@ Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nast
 | Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
 | LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
 
+## Nové v 1.5.0
+
+- 2FA se začne vynucovat až po ověření pošty: administrátor si nechá poslat kód a opíše ho (Nastavení → B-Complex → Nástroje). Weby aktualizované ze starší verze mají 2FA dál zapnutou.
+- Když se kód při přihlášení nepodaří odeslat, uživatel uvidí chybu místo hlášky „odeslali jsme kód“. Nouzové vypnutí: `define( 'PALEC_DISABLE_2FA', true );` ve `wp-config.php`.
+- Bezpečnostní oprava: pole `palec_otp_code` v přihlašovacím požadavku umožňovalo obejít captchu, blokaci IP i 2FA.
+- Oprava captchy: token se posílá ve skrytém poli formuláře, ne v cookie.
+- Automatické aktualizace z GitHubu (lze vypnout) a tlačítko „Zkontrolovat aktualizaci teď“. Token je potřeba jen pro privátní repozitář.
+- Týdenní report z cronu už nehlásí falešnou chybu REST API 401 ani „selhanou“ úlohu, která jen čeká ve frontě.
+- Deaktivace pluginu odstraní jeho úlohy z WP-Cronu.
+
 ## Nové v 1.4.4
 
 - Aktualizace z privátního GitHubu `zurekj/b-complex` (Plugin Update Checker). Token jen v `wp-config.php` jako `PALEC_GITHUB_TOKEN`. InfiniteWP čte stejný kanál jako WP admin.
 
 ## Aktualizace (GitHub)
 
-Plugin **není** na wordpress.org. Novou verzi pozná z GitHub Release (tag `v1.4.5` + asset `palec-b-complex.zip`).
+Plugin **není** na wordpress.org. Novou verzi pozná z GitHub Release (tag `vX.Y.Z` + asset `palec-b-complex.zip`).
 
-1. Na každém webu v `wp-config.php` (nad `That's all, stop editing!`):
+1. Repozitář je veřejný, weby nepotřebují žádný token. (Kdyby byl znovu privátní, stačí do `wp-config.php` přidat `PALEC_GITHUB_TOKEN` s právem Contents: Read.)
 
-```php
-define( 'PALEC_GITHUB_TOKEN', 'github_pat_…' );
-```
-
-Fine-grained PAT: jen repo `zurekj/b-complex`, oprávnění **Contents: Read**. Token do ZIPu pluginu nedávejte.
-
-2. První nasazení 1.4.4 je ruční (ZIP / InfiniteWP overwrite). Další verze už uvidíte v Pluginech i v InfiniteWP.
+2. Na webech bez funkčního tokenu je první nasazení 1.5.0 ruční (ZIP / InfiniteWP overwrite). Další verze už uvidíte v Pluginech i v InfiniteWP.
 
 3. Vydání nové verze: zvedněte `Version` v `palec-b-complex.php`, push, tag `vX.Y.Z`. GitHub Action přiloží správně zabalený ZIP. Repo může mít v kořeni soubory pluginu, nebo složku `palec-b-complex/`.
 

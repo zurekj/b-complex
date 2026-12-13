@@ -1,6 +1,6 @@
 === Palec.net B-Complex ===
 Contributors: palecnet
-Stable tag: 1.4.4
+Stable tag: 1.5.0
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
@@ -10,9 +10,12 @@ Agenturní plugin pro bezpečnost, odlehčení a správu klientských WordPress 
 
 == Description ==
 
-Privátní agenturní plugin. Aktualizace jdou z GitHub Releases (zurekj/b-complex), ne z wordpress.org.
+Agenturní plugin. Aktualizace jdou z GitHub Releases (zurekj/b-complex), ne z wordpress.org.
 
 == Changelog ==
+
+= 1.5.0 =
+* 2FA až po ověření pošty, oprava obejití 2FA, automatické aktualizace z GitHubu, méně falešných hlášení
 
 = 1.4.4 =
 * Aktualizace z privátního GitHub repozitáře (token v wp-config.php)

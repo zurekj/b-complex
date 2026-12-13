@@ -207,18 +207,12 @@ class Palec_Admin {
 					<?php esc_html_e( 'Tento plugin sjednocuje bezpečnost, odlehčení a „blbuvzdornost“ napříč klientskými weby. Jednotlivé funkce zapnete nebo vypnete níže — vypínejte jen to, co konkrétnímu webu opravdu překáží (např. konflikt s jiným řešením).', 'palec-b-complex' ); ?>
 				</p>
 				<p>
-					<?php esc_html_e( 'Po prvním spuštění doporučujeme: 1) uložit své user ID do „Chráněné user ID“, 2) odeslat testovací e-mail, 3) klientům přiřadit roli „Klient“ místo plného Administrátora. Konstanty v wp-config.php (pokud je použijete) mají vždy přednost před touto stránkou.', 'palec-b-complex' ); ?>
+					<?php esc_html_e( 'Po prvním spuštění doporučujeme: 1) uložit své user ID do „Chráněné user ID“, 2) ověřit poštu kódem z e-mailu (tím se zapne 2FA), 3) klientům přiřadit roli „Klient“ místo plného Administrátora. Konstanty v wp-config.php (pokud je použijete) mají vždy přednost před touto stránkou.', 'palec-b-complex' ); ?>
 				</p>
 				<p>
 					<strong><?php esc_html_e( 'Aktualizace z GitHubu:', 'palec-b-complex' ); ?></strong>
-					<?php if ( Palec_Updater::is_configured() ) : ?>
-						<?php esc_html_e( 'token je nastaven (PALEC_GITHUB_TOKEN). WordPress i InfiniteWP uvidí nové GitHub Releases. Plugin musí zůstat v wp-content/plugins/ (ne mu-plugins).', 'palec-b-complex' ); ?>
-						<a href="<?php echo esc_url( admin_url( 'update-core.php?force-check=1' ) ); ?>">
-							<?php esc_html_e( 'Zkontrolovat aktualizace teď', 'palec-b-complex' ); ?>
-						</a>
-					<?php else : ?>
-						<?php esc_html_e( 'token chybí — privátní repo zurekj/b-complex se nekontroluje. Do wp-config.php přidejte define( \'PALEC_GITHUB_TOKEN\', \'github_pat_…\' ); (fine-grained PAT, jen toto repo, Contents: Read).', 'palec-b-complex' ); ?>
-					<?php endif; ?>
+					<?php esc_html_e( 'nové verze uvidíte na stránce Pluginy i v InfiniteWP. Plugin musí zůstat v wp-content/plugins/ (ne mu-plugins).', 'palec-b-complex' ); ?>
+					<a href="#palec-update"><?php esc_html_e( 'Stav a ruční kontrola', 'palec-b-complex' ); ?></a>
 				</p>
 			</div>
 
@@ -263,7 +257,20 @@ class Palec_Admin {
 								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
 							</label>
 							<p class="palec-field-desc">
-								<?php esc_html_e( 'Po zadání správného hesla musí uživatel s právem „Spravovat nastavení“ (typicky Administrátor) ještě vyplnit 6místný kód z e-mailu. I když útočník heslo zná, bez přístupu k schránce se nepřihlásí. Vyžaduje funkční odchozí poštu na hostingu (viz Kontrola e-mailu a test níže). Vypněte jen výjimečně — např. na lokálním vývoji bez mailu.', 'palec-b-complex' ); ?>
+								<?php esc_html_e( 'Po zadání správného hesla musí uživatel s právem „Spravovat nastavení“ (typicky Administrátor) ještě vyplnit 6místný kód z e-mailu. I když útočník heslo zná, bez přístupu k schránce se nepřihlásí. Vyžaduje funkční odchozí poštu na hostingu (viz Kontrola e-mailu a test níže). Začne platit až po ověření, že e-mail z webu opravdu dorazí.', 'palec-b-complex' ); ?>
+							</p>
+							<p><strong><?php echo esc_html( Palec_Mail_Verification::status_text() ); ?></strong></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Automatické aktualizace B-Complexu', 'palec-b-complex' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[auto_update]" value="1" <?php checked( ! empty( $settings['auto_update'] ) ); ?> />
+								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+							</label>
+							<p class="palec-field-desc">
+								<?php esc_html_e( 'WordPress sám nainstaluje novou verzi vydanou na GitHubu. Když volbu vypnete, aktualizujete ručně na stránce Pluginy.', 'palec-b-complex' ); ?>
 							</p>
 						</td>
 					</tr>
@@ -757,6 +764,9 @@ class Palec_Admin {
 			</p>
 
 			<div class="palec-tools">
+				<?php Palec_Mail_Verification::render_tool(); ?>
+				<?php Palec_Updater::render_tool(); ?>
+
 				<div class="palec-tools-block">
 					<p><strong><?php esc_html_e( 'Úklid databáze', 'palec-b-complex' ); ?></strong></p>
 					<p class="description">

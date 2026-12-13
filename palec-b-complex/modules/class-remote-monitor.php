@@ -534,6 +534,33 @@ class Palec_Remote_Monitor {
 	}
 
 	/**
+	 * Hooks whose scheduled run is more than two days overdue.
+	 *
+	 * @return string[]
+	 */
+	private function stuck_cron_hooks() {
+		$hooks = array();
+		foreach ( (array) _get_cron_array() as $timestamp => $events ) {
+			if ( is_numeric( $timestamp ) && (int) $timestamp < time() - 2 * DAY_IN_SECONDS ) {
+				$hooks = array_merge( $hooks, array_keys( (array) $events ) );
+			}
+		}
+		return array_values( array_unique( $hooks ) );
+	}
+
+	/**
+	 * Site Health HTML as readable plain text for e-mail.
+	 *
+	 * @param string $html HTML.
+	 * @return string
+	 */
+	private function plain_text( $html ) {
+		$text = wp_strip_all_tags( str_replace( '<', ' <', (string) $html ) );
+		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return trim( preg_replace( '/\s+/u', ' ', $text ) );
+	}
+
+	/**
 	 * Compose problems-only report.
 	 *
 	 * @return array{has_issues:bool,body:string}
@@ -558,6 +585,17 @@ class Palec_Remote_Monitor {
 			'loopback_requests' => 'get_test_loopback_requests',
 		);
 
+		if ( wp_doing_cron() ) {
+			// Neither test is meaningful inside WP-Cron: the REST test needs a logged-in
+			// user (otherwise always 401), and events due in this same cron run would be
+			// reported as failed although they are just waiting for their turn.
+			unset( $map['rest_availability'], $map['scheduled_events'] );
+			$stuck = $this->stuck_cron_hooks();
+			if ( $stuck ) {
+				$extras[] = 'Naplánované úlohy stojí déle než 2 dny: ' . implode( ', ', $stuck );
+			}
+		}
+
 		foreach ( $map as $key => $method ) {
 			if ( ! is_callable( array( $health, $method ) ) ) {
 				continue;
@@ -579,10 +617,10 @@ class Palec_Remote_Monitor {
 			if ( ! in_array( $result['status'], array( 'critical', 'recommended' ), true ) ) {
 				continue;
 			}
-			$label    = isset( $result['label'] ) ? wp_strip_all_tags( $result['label'] ) : $key;
+			$label    = isset( $result['label'] ) ? $this->plain_text( $result['label'] ) : $key;
 			$issues[] = sprintf( '[%s] %s', strtoupper( $result['status'] ), $label );
 			if ( ! empty( $result['description'] ) ) {
-				$issues[] = '  → ' . wp_strip_all_tags( $result['description'] );
+				$issues[] = '  → ' . $this->plain_text( $result['description'] );
 			}
 		}
 

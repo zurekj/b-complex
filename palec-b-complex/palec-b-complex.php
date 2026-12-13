@@ -3,7 +3,7 @@
  * Plugin Name:       Palec.net B-Complex
  * Plugin URI:        https://palec.net
  * Description:       Agenturní plugin pro standardizaci, bezpečnost a vylepšení klientských webů.
- * Version:           1.4.4
+ * Version:           1.5.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            palec.net
@@ -19,12 +19,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PALEC_VERSION', '1.4.4' );
+define( 'PALEC_VERSION', '1.5.0' );
 define( 'PALEC_FILE', __FILE__ );
 define( 'PALEC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PALEC_URL', plugin_dir_url( __FILE__ ) );
 
 require_once PALEC_PATH . 'includes/class-settings.php';
+require_once PALEC_PATH . 'includes/class-mail-verification.php';
 require_once PALEC_PATH . 'includes/class-updater.php';
 
 /**
@@ -81,6 +82,7 @@ final class Palec_Core {
 	 */
 	public function init() {
 		Palec_Updater::init();
+		Palec_Mail_Verification::init();
 
 		if ( is_admin() ) {
 			require_once PALEC_PATH . 'includes/class-admin.php';
@@ -150,5 +152,25 @@ final class Palec_Core {
 		}
 	}
 }
+
+/**
+ * Remove all scheduled events so a deactivated plugin leaves nothing in WP-Cron.
+ */
+function palec_b_complex_deactivate() {
+	$hooks = array(
+		'palec_file_monitor_cron',
+		'palec_monitor_watchdog',
+		'palec_monitor_weekly',
+		'palec_seo_inventory_weekly',
+		'palec_pagespeed_weekly',
+		'palec_db_cleanup_cron',
+	);
+	foreach ( $hooks as $hook ) {
+		wp_unschedule_hook( $hook );
+	}
+}
+
+register_activation_hook( __FILE__, array( 'Palec_Mail_Verification', 'on_activation' ) );
+register_deactivation_hook( __FILE__, 'palec_b_complex_deactivate' );
 
 Palec_Core::get_instance();

@@ -18,6 +18,13 @@ class Palec_Login_Protection {
 	const OTP_COOKIE     = 'palec_otp_token';
 
 	/**
+	 * Captcha challenge created during the current request: [ token, question ].
+	 *
+	 * @var array{0:string,1:string}|null
+	 */
+	private $captcha_challenge = null;
+
+	/**
 	 * Hook registrations.
 	 */
 	public function __construct() {
@@ -34,6 +41,7 @@ class Palec_Login_Protection {
 		add_action( 'wp_login', array( $this, 'clear_failed_login' ), 10, 2 );
 
 		add_action( 'login_init', array( $this, 'handle_otp_submit' ) );
+		add_action( 'login_init', array( $this, 'maybe_resume_otp' ), 20 );
 	}
 
 	/**
@@ -105,19 +113,60 @@ class Palec_Login_Protection {
 	 * ---------------------------------------------------------------------- */
 
 	/**
-	 * Create or reuse captcha challenge; returns [token, question].
+	 * Whether the current request is the WordPress login screen.
+	 *
+	 * @return bool
+	 */
+	private function is_wp_login_request() {
+		if ( isset( $GLOBALS['pagenow'] ) && 'wp-login.php' === $GLOBALS['pagenow'] ) {
+			return true;
+		}
+
+		$script = isset( $_SERVER['SCRIPT_FILENAME'] ) ? (string) wp_unslash( $_SERVER['SCRIPT_FILENAME'] ) : '';
+		return '' !== $script && 'wp-login.php' === basename( $script );
+	}
+
+	/**
+	 * AJAX / REST auth (Wordfence preflight, etc.) must not redirect or send OTP.
+	 *
+	 * @return bool
+	 */
+	private function is_ajax_auth_request() {
+		if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+			return true;
+		}
+		if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+			return true;
+		}
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Login URL for the email OTP step.
+	 *
+	 * @param array $args Extra query args.
+	 * @return string
+	 */
+	private function otp_url( $args = array() ) {
+		$args['action'] = 'palec_otp';
+		return add_query_arg( $args, site_url( 'wp-login.php', 'login_post' ) );
+	}
+
+	/**
+	 * Create a captcha challenge for the current request; returns [token, question].
+	 *
+	 * Token is stored server-side (transient) and sent back in a hidden form field.
+	 * A cookie cannot be used here: login_form runs after HTML output, so Set-Cookie
+	 * would be dropped by headers_sent() and every correct answer would fail.
 	 *
 	 * @return array{0:string,1:string}
 	 */
 	private function get_or_create_captcha() {
-		$token = isset( $_COOKIE[ self::CAPTCHA_COOKIE ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ self::CAPTCHA_COOKIE ] ) ) : '';
-
-		if ( $token ) {
-			$data = get_transient( 'palec_captcha_' . $token );
-			if ( is_array( $data ) && isset( $data['a'], $data['b'] ) ) {
-				$question = sprintf( '%d + %d', (int) $data['a'], (int) $data['b'] );
-				return array( $token, $question );
-			}
+		if ( is_array( $this->captcha_challenge ) ) {
+			return $this->captcha_challenge;
 		}
 
 		$a     = wp_rand( 1, 9 );
@@ -134,9 +183,9 @@ class Palec_Login_Protection {
 			10 * MINUTE_IN_SECONDS
 		);
 
-		$this->set_cookie( self::CAPTCHA_COOKIE, $token, 10 * MINUTE_IN_SECONDS );
+		$this->captcha_challenge = array( $token, sprintf( '%d + %d', $a, $b ) );
 
-		return array( $token, sprintf( '%d + %d', $a, $b ) );
+		return $this->captcha_challenge;
 	}
 
 	/**
@@ -147,7 +196,7 @@ class Palec_Login_Protection {
 			return;
 		}
 
-		list( , $question ) = $this->get_or_create_captcha();
+		list( $token, $question ) = $this->get_or_create_captcha();
 		?>
 		<p class="palec-login-field">
 			<label for="palec_captcha">
@@ -161,6 +210,7 @@ class Palec_Login_Protection {
 				);
 				?>
 			</label>
+			<input type="hidden" name="palec_captcha_token" value="<?php echo esc_attr( $token ); ?>" />
 			<input type="number" name="palec_captcha" id="palec_captcha" class="input" value="" size="20" autocomplete="off" required />
 		</p>
 		<?php
@@ -179,26 +229,37 @@ class Palec_Login_Protection {
 			return $user;
 		}
 
-		// Skip during OTP completion (password already verified).
-		if ( isset( $_POST['palec_otp_code'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! $this->is_wp_login_request() ) {
 			return $user;
 		}
 
-		// Always enforce captcha on credential submit (even if password already failed).
-		$token  = isset( $_COOKIE[ self::CAPTCHA_COOKIE ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ self::CAPTCHA_COOKIE ] ) ) : '';
-		$answer = isset( $_POST['palec_captcha'] ) ? (int) wp_unslash( $_POST['palec_captcha'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( is_wp_error( $user ) && 'palec_locked_out' === $user->get_error_code() ) {
+			return $user;
+		}
 
-		$data = $token ? get_transient( 'palec_captcha_' . $token ) : false;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- login form has no nonce; token is the challenge id.
+		$token = isset( $_POST['palec_captcha_token'] ) ? sanitize_text_field( wp_unslash( $_POST['palec_captcha_token'] ) ) : '';
+		if ( ! $token && isset( $_COOKIE[ self::CAPTCHA_COOKIE ] ) ) {
+			$token = sanitize_text_field( wp_unslash( $_COOKIE[ self::CAPTCHA_COOKIE ] ) );
+		}
 
-		if ( ! is_array( $data ) || ! isset( $data['sum'] ) || null === $answer || (int) $data['sum'] !== $answer ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw    = isset( $_POST['palec_captcha'] ) ? trim( (string) wp_unslash( $_POST['palec_captcha'] ) ) : '';
+		$answer = ( '' !== $raw && is_numeric( $raw ) ) ? (int) $raw : null;
+
+		$data  = $token ? get_transient( 'palec_captcha_' . $token ) : false;
+		$valid = is_array( $data ) && isset( $data['sum'] ) && null !== $answer && (int) $data['sum'] === $answer;
+
+		if ( $token ) {
+			delete_transient( 'palec_captcha_' . $token );
+		}
+
+		if ( ! $valid ) {
 			return new WP_Error(
 				'palec_captcha_failed',
 				__( '<strong>Chyba</strong>: Nesprávná odpověď na ověřovací příklad.', 'palec-b-complex' )
 			);
 		}
-
-		// One-time use: rotate challenge after successful check.
-		delete_transient( 'palec_captcha_' . $token );
 
 		return $user;
 	}
@@ -217,10 +278,6 @@ class Palec_Login_Protection {
 	 */
 	public function check_lockout( $user, $username, $password ) {
 		if ( empty( $username ) && empty( $password ) ) {
-			return $user;
-		}
-
-		if ( isset( $_POST['palec_otp_code'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			return $user;
 		}
 
@@ -291,8 +348,9 @@ class Palec_Login_Protection {
 			return $user;
 		}
 
-		// Completing OTP step — handled in handle_otp_submit via wp_signon path skip.
-		if ( isset( $_POST['palec_otp_code'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// Wordfence (and similar) first authenticate via AJAX. A redirect here
+		// sends the e-mail but leaves the browser on wp-login.php with captcha.
+		if ( $this->is_ajax_auth_request() || ! $this->is_wp_login_request() ) {
 			return $user;
 		}
 
@@ -300,9 +358,46 @@ class Palec_Login_Protection {
 			return $user;
 		}
 
-		$this->start_otp_challenge( $user );
+		if ( ! $this->start_otp_challenge( $user ) ) {
+			return new WP_Error(
+				'palec_otp_mail_failed',
+				__( '<strong>Chyba</strong>: Ověřovací kód se nepodařilo odeslat, web nemůže posílat e-maily. Správce webu může 2FA dočasně vypnout řádkem define( \'PALEC_DISABLE_2FA\', true ); ve wp-config.php.', 'palec-b-complex' )
+			);
+		}
 
-		wp_safe_redirect( site_url( 'wp-login.php?action=palec_otp', 'login_post' ) );
+		wp_safe_redirect( $this->otp_url() );
+		exit;
+	}
+
+	/**
+	 * If an OTP challenge is already pending, show that form instead of captcha.
+	 */
+	public function maybe_resume_otp() {
+		if ( $this->is_ajax_auth_request() ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['palec_cancel_otp'] ) ) {
+			$this->clear_pending_otp();
+			wp_safe_redirect( wp_login_url() );
+			exit;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['action'] ) && 'palec_otp' === $_GET['action'] ) {
+			return;
+		}
+
+		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && ( isset( $_POST['log'] ) || isset( $_POST['pwd'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return;
+		}
+
+		if ( ! $this->get_pending_otp() ) {
+			return;
+		}
+
+		wp_safe_redirect( $this->otp_url() );
 		exit;
 	}
 
@@ -310,8 +405,14 @@ class Palec_Login_Protection {
 	 * Generate OTP, store transient, email user, set cookie.
 	 *
 	 * @param WP_User $user User.
+	 * @return bool False when the e-mail could not be sent.
 	 */
 	private function start_otp_challenge( WP_User $user ) {
+		$existing = $this->get_pending_otp();
+		if ( is_array( $existing ) && (int) $existing['user_id'] === (int) $user->ID ) {
+			return true;
+		}
+
 		$code  = (string) wp_rand( 100000, 999999 );
 		$token = wp_generate_password( 32, false, false );
 
@@ -340,13 +441,23 @@ class Palec_Login_Protection {
 			$code
 		);
 
-		wp_mail( $user->user_email, $subject, $message );
+		if ( ! wp_mail( $user->user_email, $subject, $message ) ) {
+			$this->clear_pending_otp();
+			return false;
+		}
+
+		return true;
 	}
 
 	/**
 	 * Custom login action: show OTP form.
 	 */
 	public function render_otp_page() {
+		if ( ! $this->get_pending_otp() ) {
+			wp_safe_redirect( wp_login_url() );
+			exit;
+		}
+
 		$message = '<p class="message">' . esc_html__( 'Na váš e-mail jsme odeslali šestimístný kód. Zadejte jej níže.', 'palec-b-complex' ) . '</p>';
 
 		if ( isset( $_GET['palec_otp_error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -358,15 +469,25 @@ class Palec_Login_Protection {
 			__( 'Ověření přihlášení', 'palec-b-complex' ),
 			$message
 		);
+
+		$token = $this->otp_token_from_request();
 		?>
-		<form name="palecotpform" id="loginform" action="<?php echo esc_url( site_url( 'wp-login.php?action=palec_otp', 'login_post' ) ); ?>" method="post">
+		<form name="palecotpform" id="loginform" action="<?php echo esc_url( $this->otp_url() ); ?>" method="post">
 			<p class="palec-login-field">
-				<label for="palec_otp_code"><?php esc_html_e( 'Ověřovací kód', 'palec-b-complex' ); ?></label>
+				<label for="palec_otp_code"><?php esc_html_e( 'Ověřovací kód z e-mailu', 'palec-b-complex' ); ?></label>
 				<input type="text" name="palec_otp_code" id="palec_otp_code" class="input" value="" size="20" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" required />
 			</p>
+			<?php if ( $token ) : ?>
+				<input type="hidden" name="palec_otp_token" value="<?php echo esc_attr( $token ); ?>" />
+			<?php endif; ?>
 			<?php wp_nonce_field( 'palec_otp_verify', 'palec_otp_nonce' ); ?>
 			<p class="submit">
 				<input type="submit" name="wp-submit" id="wp-submit" class="button button-primary button-large" value="<?php esc_attr_e( 'Ověřit a přihlásit', 'palec-b-complex' ); ?>" />
+			</p>
+			<p>
+				<a href="<?php echo esc_url( add_query_arg( 'palec_cancel_otp', '1', wp_login_url() ) ); ?>">
+					<?php esc_html_e( 'Zpět na přihlášení', 'palec-b-complex' ); ?>
+				</a>
 			</p>
 		</form>
 		<?php
@@ -391,7 +512,7 @@ class Palec_Login_Protection {
 			wp_die( esc_html__( 'Neplatný bezpečnostní token. Zkuste se přihlásit znovu.', 'palec-b-complex' ) );
 		}
 
-		$token = isset( $_COOKIE[ self::OTP_COOKIE ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ self::OTP_COOKIE ] ) ) : '';
+		$token = $this->otp_token_from_request();
 		$code  = isset( $_POST['palec_otp_code'] ) ? preg_replace( '/\D/', '', wp_unslash( $_POST['palec_otp_code'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		$data = $token ? get_transient( 'palec_otp_' . $token ) : false;
@@ -411,7 +532,7 @@ class Palec_Login_Protection {
 
 		if ( ! hash_equals( (string) $data['code'], (string) $code ) ) {
 			set_transient( 'palec_otp_' . $token, $data, 10 * MINUTE_IN_SECONDS );
-			wp_safe_redirect( site_url( 'wp-login.php?action=palec_otp&palec_otp_error=1', 'login_post' ) );
+			wp_safe_redirect( $this->otp_url( array( 'palec_otp_error' => '1' ) ) );
 			exit;
 		}
 
@@ -425,12 +546,69 @@ class Palec_Login_Protection {
 			exit;
 		}
 
+		// The code arrived, which is the best proof that 2FA mail works.
+		if ( 'verified' !== Palec_Mail_Verification::status() ) {
+			Palec_Mail_Verification::mark_verified( $user->user_email );
+		}
+
 		wp_set_current_user( $user->ID );
 		wp_set_auth_cookie( $user->ID, true );
 		do_action( 'wp_login', $user->user_login, $user );
 
 		wp_safe_redirect( admin_url() );
 		exit;
+	}
+
+	/**
+	 * OTP token from POST (preferred) or cookie.
+	 *
+	 * @return string
+	 */
+	private function otp_token_from_request() {
+		if ( isset( $_POST['palec_otp_token'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return sanitize_text_field( wp_unslash( $_POST['palec_otp_token'] ) );
+		}
+		if ( isset( $_COOKIE[ self::OTP_COOKIE ] ) ) {
+			return sanitize_text_field( wp_unslash( $_COOKIE[ self::OTP_COOKIE ] ) );
+		}
+		return '';
+	}
+
+	/**
+	 * Pending OTP payload, if the cookie/transient is still valid.
+	 *
+	 * @return array<string,mixed>|false
+	 */
+	private function get_pending_otp() {
+		$token = $this->otp_token_from_request();
+		if ( ! $token ) {
+			return false;
+		}
+		$data = get_transient( 'palec_otp_' . $token );
+		if ( ! is_array( $data ) || empty( $data['user_id'] ) || empty( $data['code'] ) ) {
+			return false;
+		}
+		return $data;
+	}
+
+	/**
+	 * Drop a pending OTP challenge.
+	 */
+	private function clear_pending_otp() {
+		$token = $this->otp_token_from_request();
+		if ( $token ) {
+			delete_transient( 'palec_otp_' . $token );
+		}
+		$this->clear_cookie( self::OTP_COOKIE );
+	}
+
+	/**
+	 * Cookie domain accepted by setcookie() options array.
+	 *
+	 * @return string
+	 */
+	private function cookie_domain() {
+		return ( COOKIE_DOMAIN && is_string( COOKIE_DOMAIN ) ) ? COOKIE_DOMAIN : '';
 	}
 
 	/**
@@ -448,7 +626,7 @@ class Palec_Login_Protection {
 		$options = array(
 			'expires'  => time() + (int) $expire,
 			'path'     => COOKIEPATH ? COOKIEPATH : '/',
-			'domain'   => COOKIE_DOMAIN,
+			'domain'   => $this->cookie_domain(),
 			'secure'   => is_ssl(),
 			'httponly' => true,
 			'samesite' => 'Lax',
@@ -477,7 +655,7 @@ class Palec_Login_Protection {
 		$options = array(
 			'expires'  => time() - YEAR_IN_SECONDS,
 			'path'     => COOKIEPATH ? COOKIEPATH : '/',
-			'domain'   => COOKIE_DOMAIN,
+			'domain'   => $this->cookie_domain(),
 			'secure'   => is_ssl(),
 			'httponly' => true,
 			'samesite' => 'Lax',
