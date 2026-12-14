@@ -29,8 +29,8 @@ class Palec_Security {
 
 		add_filter( 'the_generator', '__return_empty_string' );
 		remove_action( 'wp_head', 'wp_generator' );
-		add_filter( 'style_loader_src', array( $this, 'remove_version_query' ), 15 );
-		add_filter( 'script_loader_src', array( $this, 'remove_version_query' ), 15 );
+		add_filter( 'style_loader_src', array( $this, 'mask_version_query' ), 15 );
+		add_filter( 'script_loader_src', array( $this, 'mask_version_query' ), 15 );
 
 		add_filter( 'map_meta_cap', array( $this, 'disallow_file_edit' ), 10, 2 );
 	}
@@ -111,15 +111,26 @@ class Palec_Security {
 	}
 
 	/**
-	 * Strip ?ver= from asset URLs (hides WP version).
+	 * Replace the WP version in ?ver= with a salted hash.
+	 *
+	 * The parameter must stay: without it browsers keep serving cached files from
+	 * the previous WP version after an update, which breaks wp-admin and the editor.
 	 *
 	 * @param string $src Asset URL.
 	 * @return string
 	 */
-	public function remove_version_query( $src ) {
-		if ( is_string( $src ) && strpos( $src, 'ver=' ) !== false ) {
-			$src = remove_query_arg( 'ver', $src );
+	public function mask_version_query( $src ) {
+		if ( ! is_string( $src ) || strpos( $src, 'ver=' ) === false ) {
+			return $src;
 		}
-		return $src;
+
+		$version = get_bloginfo( 'version' );
+		$masked  = preg_replace(
+			'/([?&;]ver=)' . preg_quote( $version, '/' ) . '(?=[&#]|$)/',
+			'${1}' . substr( wp_hash( $version ), 0, 10 ),
+			$src
+		);
+
+		return null === $masked ? $src : $masked;
 	}
 }

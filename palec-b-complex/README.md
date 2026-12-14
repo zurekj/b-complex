@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-**Verze:** 1.5.2
+**Verze:** 1.5.3
 
 Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
 
@@ -14,6 +14,10 @@ Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nast
 | AI crawlery allow/block | Ano — robots.txt |
 | Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
 | LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
+
+## Nové v 1.5.3
+
+- Adresy stylů a skriptů si nechávají parametr `?ver=`, jen číslo verze WordPressu v něm nahrazuje otisk. Bez parametru prohlížeč po aktualizaci WordPressu používal staré soubory z mezipaměti: zdvojené ikony v horní liště a „Editor se zhroutil“.
 
 ## Nové v 1.5.2
 

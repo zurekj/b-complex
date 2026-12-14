@@ -3,7 +3,7 @@
  * Plugin Name:       Palec.net B-Complex
  * Plugin URI:        https://palec.net
  * Description:       Agenturní plugin pro standardizaci, bezpečnost a vylepšení klientských webů.
- * Version:           1.5.2
+ * Version:           1.5.3
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            palec.net
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PALEC_VERSION', '1.5.2' );
+define( 'PALEC_VERSION', '1.5.3' );
 define( 'PALEC_FILE', __FILE__ );
 define( 'PALEC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PALEC_URL', plugin_dir_url( __FILE__ ) );

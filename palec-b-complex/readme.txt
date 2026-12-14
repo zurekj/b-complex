@@ -1,6 +1,6 @@
 === Palec.net B-Complex ===
 Contributors: palecnet
-Stable tag: 1.5.2
+Stable tag: 1.5.3
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
@@ -13,6 +13,9 @@ Agenturní plugin pro bezpečnost, odlehčení a správu klientských WordPress 
 Agenturní plugin. Aktualizace jdou z GitHub Releases (zurekj/b-complex), ne z wordpress.org.
 
 == Changelog ==
+
+= 1.5.3 =
+* Oprava: po aktualizaci WordPressu prohlížeč nepoužívá staré styly a skripty (rozbitá administrace, zhroucený editor)
 
 = 1.5.2 =
 * Oprava: PHP v Elements (GP Premium) se znovu spouští, editor souborů zůstává vypnutý

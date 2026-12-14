@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-Agenturní WordPress plugin **v1.5.2**. GitHub: [zurekj/b-complex](https://github.com/zurekj/b-complex).
+Agenturní WordPress plugin **v1.5.3**. GitHub: [zurekj/b-complex](https://github.com/zurekj/b-complex).
 
 ```powershell
 Compress-Archive -Path ".\palec-b-complex" -DestinationPath ".\palec-b-complex.zip" -Force
