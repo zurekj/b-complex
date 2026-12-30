@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-**Verze:** 1.7.0
+**Verze:** 1.8.0
 
 Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
 
@@ -14,6 +14,26 @@ Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nast
 | AI crawlery allow/block | Ano — robots.txt |
 | Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
 | LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
+
+## Nové v 1.8.0
+
+Náhrada dalších pluginů. Bez vyplněného nastavení se na webu nic nezmění, jen se začne zapisovat historie změn a v profilu přibude výběr obrázku.
+
+| Modul | Nahrazuje | Přechod |
+|---|---|---|
+| Odesílání pošty přes SMTP | WP Mail SMTP, FluentSMTP (jen účty typu SMTP) | tlačítko „Převzít účet“ na kartě Dozor a e-mail, pak starý plugin vypnout |
+| Historie změn | Simple History | začíná se od nuly |
+| Vlastní adresa přihlášení | WPS Hide Login | stejnou adresu vyplnit na kartě Zabezpečení, pak starý plugin vypnout |
+| Řazení příspěvků | Simple Custom Post Order, Post Types Order | pořadí zůstane, u Post Types Order je potřeba vybrat typy obsahu |
+| Vlastní profilový obrázek | One User Avatar (WP User Avatar) | obrázky se převezmou samy |
+| Agenturní administrace: kontakt na podporu, patička, logo, barva přihlášení | White Label CMS (základ) | vyplnit ručně |
+
+- Dokud starý plugin běží, odpovídající modul mu nepřekáží.
+- SMTP: při uložení se zkusí přihlášení k serveru, a když selže, odesílání se nezapne. Heslo je v databázi zašifrované, není v exportu a dá se místo toho nastavit konstantou `PALEC_SMTP_PASSWORD`. Po změně účtu se 2FA vypne, dokud znovu neověříte poštu kódem.
+- Nouzové vypnutí vlastní adresy přihlášení: `define( 'PALEC_DISABLE_LOGIN_URL', true );` ve `wp-config.php`.
+- Lightbox listuje všemi obrázky na stránce, ukazuje popisky a nekoliduje s lightboxem Elementoru. Nahrazuje Simple Lightbox.
+- Import nastavení ze starší verze nechá novější volby, jak byly; dřív by je vypnul.
+- Neúspěšný test e-mailu ukáže skutečnou příčinu.
 
 ## Nové v 1.7.0
 

@@ -123,9 +123,14 @@ class Palec_Media {
 		if ( is_singular() ) {
 			if ( has_block( 'core/image' ) || has_block( 'core/gallery' ) || has_shortcode( get_post()->post_content ?? '', 'gallery' ) ) {
 				$load = true;
-			} elseif ( ! empty( get_post()->post_content ) && preg_match( '/<a[^>]+href=["\'][^"\']+\.(jpe?g|png|gif|webp)(\?[^"\']*)?["\']/i', get_post()->post_content ) ) {
+			} elseif ( ! empty( get_post()->post_content ) && preg_match( '/<a[^>]+href=["\'][^"\']+\.(jpe?g|png|gif|webp|avif)(\?[^"\']*)?["\']/i', get_post()->post_content ) ) {
 				$load = true;
 			}
+		}
+
+		// Elementor builds pages, headers and archives outside of the post content.
+		if ( did_action( 'elementor/loaded' ) ) {
+			$load = true;
 		}
 
 		/**

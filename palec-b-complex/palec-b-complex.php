@@ -3,7 +3,7 @@
  * Plugin Name:       Palec.net B-Complex
  * Plugin URI:        https://palec.net
  * Description:       Agenturní plugin pro standardizaci, bezpečnost a vylepšení klientských webů.
- * Version:           1.7.0
+ * Version:           1.8.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            palec.net
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PALEC_VERSION', '1.7.0' );
+define( 'PALEC_VERSION', '1.8.0' );
 define( 'PALEC_FILE', __FILE__ );
 define( 'PALEC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PALEC_URL', plugin_dir_url( __FILE__ ) );
@@ -132,6 +132,11 @@ final class Palec_Core {
 			'seo_inventory'    => array( 'class-seo-inventory.php', 'Palec_SEO_Inventory' ),
 			'admin_notices'    => array( 'class-admin-notices.php', 'Palec_Admin_Notices' ),
 			'snippets'         => array( 'class-snippets.php', 'Palec_Snippets' ),
+			'smtp'             => array( 'class-smtp.php', 'Palec_SMTP' ),
+			'history'          => array( 'class-history.php', 'Palec_History' ),
+			'login_url'        => array( 'class-login-url.php', 'Palec_Login_URL' ),
+			'post_order'       => array( 'class-post-order.php', 'Palec_Post_Order' ),
+			'avatar'           => array( 'class-avatar.php', 'Palec_Avatar' ),
 		);
 
 		foreach ( $modules as $slug => $meta ) {
@@ -166,6 +171,7 @@ function palec_b_complex_deactivate() {
 		'palec_seo_inventory_weekly',
 		'palec_pagespeed_weekly',
 		'palec_db_cleanup_cron',
+		'palec_history_cleanup',
 	);
 	foreach ( $hooks as $hook ) {
 		wp_unschedule_hook( $hook );

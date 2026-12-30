@@ -123,15 +123,19 @@ class Palec_Mail_Health {
 			);
 			$flag = 'palec_mail_ok';
 		} else {
-			update_option(
-				self::OPTION_STATUS,
-				array(
-					'ok'      => 0,
-					'message' => __( 'wp_mail() vrátilo neúspěch. Zkontrolujte SMTP / server.', 'palec-b-complex' ),
-					'time'    => time(),
-				),
-				false
-			);
+			// on_mail_failed() has stored the reason, unless another plugin stopped the message.
+			$status = get_option( self::OPTION_STATUS );
+			if ( ! is_array( $status ) || ! empty( $status['ok'] ) ) {
+				update_option(
+					self::OPTION_STATUS,
+					array(
+						'ok'      => 0,
+						'message' => __( 'wp_mail() vrátilo neúspěch. Zkontrolujte SMTP / server.', 'palec-b-complex' ),
+						'time'    => time(),
+					),
+					false
+				);
+			}
 			$flag = 'palec_mail_fail';
 		}
 

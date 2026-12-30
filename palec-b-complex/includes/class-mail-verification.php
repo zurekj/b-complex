@@ -46,6 +46,29 @@ class Palec_Mail_Verification {
 		add_action( 'admin_post_palec_2fa_send_code', array( __CLASS__, 'handle_send' ) );
 		add_action( 'admin_post_palec_2fa_verify_code', array( __CLASS__, 'handle_verify' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'maybe_show_notice' ) );
+		add_action( 'update_option_' . Palec_Settings::OPTION_KEY, array( __CLASS__, 'on_settings_changed' ), 10, 2 );
+	}
+
+	/**
+	 * Another SMTP account needs a new proof: if it did not deliver, administrators
+	 * would be locked out waiting for a code.
+	 *
+	 * @param mixed $old Old settings.
+	 * @param mixed $new New settings.
+	 */
+	public static function on_settings_changed( $old, $new ) {
+		require_once PALEC_PATH . 'modules/class-smtp.php';
+		$old = array_merge( Palec_Settings::defaults(), is_array( $old ) ? $old : array() );
+		$new = array_merge( Palec_Settings::defaults(), is_array( $new ) ? $new : array() );
+		if ( ! $old['smtp_enabled'] && ! $new['smtp_enabled'] ) {
+			return;
+		}
+		foreach ( Palec_SMTP::KEYS as $key ) {
+			if ( (string) $old[ $key ] !== (string) $new[ $key ] ) {
+				self::save( 'pending' );
+				return;
+			}
+		}
 	}
 
 	/**

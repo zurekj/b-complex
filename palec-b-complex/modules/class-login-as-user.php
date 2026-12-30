@@ -92,6 +92,7 @@ class Palec_Login_As_User {
 
 		$original = get_current_user_id();
 		$this->set_switch_cookie( $original );
+		do_action( 'palec_login_as', $original, $target->ID );
 
 		wp_clear_auth_cookie();
 		wp_set_current_user( $target->ID );

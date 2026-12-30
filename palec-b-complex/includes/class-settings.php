@@ -54,6 +54,11 @@ class Palec_Settings {
 				'seo_inventory'    => 1,
 				'admin_notices'    => 1,
 				'snippets'         => 1,
+				'smtp'             => 1,
+				'history'          => 1,
+				'login_url'        => 1,
+				'post_order'       => 1,
+				'avatar'           => 1,
 			),
 			'enable_2fa'              => 1,
 			'enable_lightbox'         => 1,
@@ -104,6 +109,21 @@ class Palec_Settings {
 			'hide_admin_notices'        => 1,
 			'allow_application_passwords' => 0,
 			'auto_update'               => 1,
+			'smtp_enabled'              => 0,
+			'smtp_host'                 => '',
+			'smtp_port'                 => 587,
+			'smtp_secure'               => 'tls',
+			'smtp_user'                 => '',
+			'smtp_password'             => '',
+			'login_slug'                => '',
+			'order_post_types'          => null, // Not chosen yet, see Palec_Post_Order::types().
+			'history_days'              => 90,
+			'support_email'             => '',
+			'support_phone'             => '',
+			'support_url'               => '',
+			'admin_footer_text'         => '',
+			'hide_wp_logo'              => 0,
+			'login_background'          => '',
 		);
 	}
 
@@ -144,6 +164,11 @@ class Palec_Settings {
 			'seo_inventory'    => 'PALEC_DISABLE_SEO_INVENTORY',
 			'admin_notices'    => 'PALEC_DISABLE_ADMIN_NOTICES',
 			'snippets'         => 'PALEC_DISABLE_SNIPPETS',
+			'smtp'             => 'PALEC_DISABLE_SMTP',
+			'history'          => 'PALEC_DISABLE_HISTORY',
+			'login_url'        => 'PALEC_DISABLE_LOGIN_URL',
+			'post_order'       => 'PALEC_DISABLE_POST_ORDER',
+			'avatar'           => 'PALEC_DISABLE_AVATAR',
 		);
 	}
 
@@ -184,6 +209,11 @@ class Palec_Settings {
 			'seo_inventory'    => __( 'SEO inventura (obsah vs sitemap)', 'palec-b-complex' ),
 			'admin_notices'    => __( 'Skrýt admin hlášky pluginů/šablon', 'palec-b-complex' ),
 			'snippets'         => __( 'Vlastní kódy', 'palec-b-complex' ),
+			'smtp'             => __( 'Odesílání pošty přes SMTP', 'palec-b-complex' ),
+			'history'          => __( 'Historie změn', 'palec-b-complex' ),
+			'login_url'        => __( 'Vlastní adresa přihlášení', 'palec-b-complex' ),
+			'post_order'       => __( 'Řazení příspěvků', 'palec-b-complex' ),
+			'avatar'           => __( 'Vlastní profilový obrázek', 'palec-b-complex' ),
 		);
 	}
 
@@ -224,6 +254,11 @@ class Palec_Settings {
 			'seo_inventory'    => __( 'Týdně porovná počet publikovaných položek s počtem URL ve sitemap. Upozorní na chybějící/rozbitou sitemap nebo velký nesoulad. Neumí nahradit GSC „Page indexing“ (to vyžaduje OAuth u každé property) — hlídá lokální příčiny děr v indexaci.', 'palec-b-complex' ),
 			'admin_notices'    => __( 'Skryje vyskakovací / horní hlášky a nabídky z pluginů a šablon (Woo, Rank Math, Elementor, licence, „upgradujte“…). Chráněné (master) účty je stále vidí. Bez vyplněných chráněných ID se hlášky skryjí jen uživatelům bez práv administrátora. Na stránce nastavení B-Complex zůstávají naše vlastní hlášky viditelné.', 'palec-b-complex' ),
 			'snippets'         => __( 'Vlastní PHP, HTML, CSS a JavaScript bez zásahu do šablony (karta Vlastní kódy). Nahrazuje WPCode Lite a umí z něj kódy převzít. Upravovat je smí jen chráněné (master) účty; pokud žádné nejsou nastavené, pak všichni administrátoři. Vypnutím modulu přestanou běžet všechny vlastní kódy, uložené ale zůstanou.', 'palec-b-complex' ),
+			'smtp'             => __( 'Posílá poštu webu přes vaši e-mailovou schránku (SMTP), aby nekončila ve spamu. Bez vyplněných údajů nic nemění. Nahrazuje WP Mail SMTP a FluentSMTP a umí z nich účet převzít.', 'palec-b-complex' ),
+			'history'          => __( 'Zapisuje, kdo se přihlásil (i neúspěšně) a co změnil: stránky, soubory, uživatele, pluginy a důležitá nastavení. Záznamy najdete na kartě Historie změn. Nahrazuje Simple History. Ukládá i IP adresy, staré záznamy se samy mažou.', 'palec-b-complex' ),
+			'login_url'        => __( 'Přesune přihlášení z wp-login.php na adresu, kterou si zvolíte níže. Bez vyplněné adresy nic nemění. Nahrazuje WPS Hide Login.', 'palec-b-complex' ),
+			'post_order'       => __( 'Ruční řazení příspěvků přetažením myší v seznamu. Typy obsahu vyberete níže. Nahrazuje Simple Custom Post Order a Post Types Order a jejich uložené pořadí zachová.', 'palec-b-complex' ),
+			'avatar'           => __( 'V profilu uživatele půjde vybrat obrázek z knihovny médií, zobrazí se místo Gravataru. Nahrazuje One User Avatar a jeho obrázky převezme.', 'palec-b-complex' ),
 		);
 	}
 
@@ -569,6 +604,26 @@ class Palec_Settings {
 		$output['seo_inventory_min_ratio'] = min( 0.95, max( 0.1, $ratio ) );
 		$output['hide_admin_notices']      = ! empty( $input['hide_admin_notices'] ) ? 1 : 0;
 
+		require_once PALEC_PATH . 'modules/class-smtp.php';
+		$output = array_merge( $output, Palec_SMTP::sanitize( $input, $output ) );
+
+		require_once PALEC_PATH . 'modules/class-login-url.php';
+		$slug = Palec_Login_URL::sanitize_slug( isset( $input['login_slug'] ) ? (string) $input['login_slug'] : '' );
+		if ( ! is_wp_error( $slug ) ) {
+			$output['login_slug'] = $slug;
+		} elseif ( function_exists( 'add_settings_error' ) ) {
+			add_settings_error( self::OPTION_KEY, 'palec_login_slug', $slug->get_error_message() );
+		}
+
+		$output['order_post_types']  = isset( $input['order_post_types'] ) ? array_values( array_filter( array_map( 'sanitize_key', (array) $input['order_post_types'] ) ) ) : array();
+		$output['history_days']      = isset( $input['history_days'] ) ? min( 3650, max( 1, absint( $input['history_days'] ) ) ) : 90;
+		$output['support_email']     = isset( $input['support_email'] ) ? sanitize_email( $input['support_email'] ) : '';
+		$output['support_phone']     = isset( $input['support_phone'] ) ? sanitize_text_field( $input['support_phone'] ) : '';
+		$output['support_url']       = isset( $input['support_url'] ) ? esc_url_raw( $input['support_url'] ) : '';
+		$output['admin_footer_text'] = isset( $input['admin_footer_text'] ) ? sanitize_text_field( $input['admin_footer_text'] ) : '';
+		$output['hide_wp_logo']      = ! empty( $input['hide_wp_logo'] ) ? 1 : 0;
+		$output['login_background']  = isset( $input['login_background'] ) ? (string) sanitize_hex_color( $input['login_background'] ) : '';
+
 		return $output;
 	}
 
@@ -578,10 +633,13 @@ class Palec_Settings {
 	 * @return array
 	 */
 	public static function export_payload() {
+		$settings = self::all();
+		unset( $settings['smtp_password'] ); // The file travels between sites and people.
+
 		return array(
-			'plugin'  => 'palec-b-complex',
-			'version' => PALEC_VERSION,
-			'settings'=> self::all(),
+			'plugin'   => 'palec-b-complex',
+			'version'  => PALEC_VERSION,
+			'settings' => $settings,
 		);
 	}
 
@@ -596,7 +654,14 @@ class Palec_Settings {
 			return new WP_Error( 'palec_import', __( 'Neplatný soubor nastavení.', 'palec-b-complex' ) );
 		}
 
-		$clean = self::sanitize( $payload['settings'] );
+		// A file from an older version does not know the newer options: keep them as they are.
+		$current  = self::all();
+		$settings = array_merge( $current, $payload['settings'] );
+		if ( isset( $payload['settings']['modules'] ) && is_array( $payload['settings']['modules'] ) ) {
+			$settings['modules'] = array_merge( $current['modules'], $payload['settings']['modules'] );
+		}
+
+		$clean = self::sanitize( $settings );
 		update_option( self::OPTION_KEY, $clean, false );
 		return true;
 	}

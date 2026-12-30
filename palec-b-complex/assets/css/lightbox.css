@@ -36,7 +36,7 @@
 .palec-lightbox__img {
 	display: block;
 	max-width: 100%;
-	max-height: 92vh;
+	max-height: calc(92vh - 2.5rem);
 	width: auto;
 	height: auto;
 	margin: 0 auto;
@@ -64,4 +64,50 @@
 
 body.palec-lightbox-open {
 	overflow: hidden;
+}
+
+.palec-lightbox__prev,
+.palec-lightbox__next {
+	position: absolute;
+	top: calc(50% - 1.5rem);
+	width: 3rem;
+	height: 3rem;
+	padding: 0;
+	border: 0;
+	border-radius: 2px;
+	background: rgba(10, 12, 16, 0.55);
+	color: #fff;
+	font-size: 2rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.palec-lightbox__prev {
+	left: 0.75rem;
+}
+
+.palec-lightbox__next {
+	right: 0.75rem;
+}
+
+.palec-lightbox__prev:hover,
+.palec-lightbox__next:hover {
+	background: rgba(10, 12, 16, 0.9);
+}
+
+.palec-lightbox button:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+
+.palec-lightbox [hidden] {
+	display: none;
+}
+
+.palec-lightbox__caption {
+	min-height: 1.5em;
+	margin: 0.5rem 0 0;
+	color: #fff;
+	text-align: center;
+	line-height: 1.5;
 }

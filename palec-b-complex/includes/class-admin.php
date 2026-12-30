@@ -357,12 +357,12 @@ class Palec_Admin {
 	 */
 	private static function tab_modules() {
 		$map = array(
-			'security'    => array( 'security', 'login_protection', 'passwords', 'user_guard', 'alerts', 'file_monitor', 'headers' ),
-			'admin'       => array( 'agency', 'client_role', 'login_as_user', 'admin_notices', 'admin_css', 'acf', 'environment' ),
-			'content'     => array( 'snippets', 'duplicate', 'media', 'typography', 'comments', 'content_tweaks' ),
+			'security'    => array( 'security', 'login_protection', 'login_url', 'passwords', 'user_guard', 'alerts', 'file_monitor', 'headers' ),
+			'admin'       => array( 'agency', 'client_role', 'login_as_user', 'admin_notices', 'admin_css', 'avatar', 'acf', 'environment' ),
+			'content'     => array( 'snippets', 'duplicate', 'post_order', 'media', 'typography', 'comments', 'content_tweaks' ),
 			'seo'         => array( 'analytics', 'ai_crawlers', 'seo_inventory', 'schema' ),
 			'performance' => array( 'performance', 'hardening', 'db_cleanup', 'pagespeed' ),
-			'monitor'     => array( 'remote_monitor', 'mail_health' ),
+			'monitor'     => array( 'history', 'remote_monitor', 'smtp', 'mail_health' ),
 		);
 
 		// A module missing on the page would be switched off by the next save.
@@ -373,22 +373,29 @@ class Palec_Admin {
 	}
 
 	/**
-	 * Tab bar shared by the settings and the snippets page.
+	 * Tab bar shared by the settings, snippets and history pages.
 	 *
 	 * @param string $current Current tab.
 	 */
 	public static function render_nav( $current ) {
-		$on_settings = 'snippets' !== $current;
+		$pages = array();
+		if ( class_exists( 'Palec_Snippets_Admin' ) && Palec_Snippets_Admin::can_manage() ) {
+			$pages['snippets'] = array( Palec_Snippets::PAGE_SLUG, __( 'Vlastní kódy', 'palec-b-complex' ) );
+		}
+		if ( class_exists( 'Palec_History' ) ) {
+			$pages['history'] = array( Palec_History::PAGE_SLUG, __( 'Historie změn', 'palec-b-complex' ) );
+		}
+		$on_settings = ! isset( $pages[ $current ] );
 		$base        = $on_settings ? '' : admin_url( 'options-general.php?page=' . self::PAGE_SLUG );
 
 		echo '<nav class="nav-tab-wrapper" id="palec-tabs" aria-label="' . esc_attr__( 'Části nastavení B-Complex', 'palec-b-complex' ) . '">';
 		foreach ( self::tabs() as $tab => $label ) {
-			if ( 'tools' === $tab && class_exists( 'Palec_Snippets_Admin' ) && Palec_Snippets_Admin::can_manage() ) {
+			foreach ( 'tools' === $tab ? $pages : array() as $key => $page ) {
 				printf(
 					'<a class="nav-tab%s" href="%s">%s</a>',
-					$on_settings ? '' : ' nav-tab-active',
-					esc_url( admin_url( 'options-general.php?page=' . Palec_Snippets::PAGE_SLUG ) ),
-					esc_html__( 'Vlastní kódy', 'palec-b-complex' )
+					$key === $current ? ' nav-tab-active' : '',
+					esc_url( admin_url( 'options-general.php?page=' . $page[0] ) ),
+					esc_html( $page[1] )
 				);
 			}
 			printf(
@@ -442,9 +449,19 @@ class Palec_Admin {
 	 * @param array $settings Settings.
 	 */
 	private function render_tab_security( array $settings ) {
+		require_once PALEC_PATH . 'modules/class-login-url.php'; // The module may be off.
 		?>
 		<h2 class="title"><?php esc_html_e( 'Přihlášení', 'palec-b-complex' ); ?></h2>
 		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="palec_login_slug"><?php esc_html_e( 'Adresa přihlášení', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<code><?php echo esc_html( home_url( '/' ) ); ?></code>
+					<input type="text" class="regular-text" id="palec_login_slug" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_slug]" value="<?php echo esc_attr( (string) $settings['login_slug'] ); ?>" placeholder="<?php echo esc_attr( (string) get_option( 'whl_page', 'muj-vstup' ) ); ?>" autocomplete="off" spellcheck="false" />
+					<p><strong><?php echo esc_html( $this->login_url_status() ); ?></strong></p>
+					<p class="palec-field-desc"><?php esc_html_e( 'Prázdné pole = přihlášení zůstane na wp-login.php. S vyplněnou adresou vrátí wp-login.php i wp-admin nepřihlášeným chybu 404, takže roboti nemají kam zkoušet hesla. Adresu si uložte do záložek, nikde na webu ji nenajdete. Když ji zapomenete, vypněte ji ve wp-config.php řádkem define( \'PALEC_DISABLE_LOGIN_URL\', true );', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'E-mailová 2FA pro administrátory', 'palec-b-complex' ); ?></th>
 				<td>
@@ -592,6 +609,42 @@ class Palec_Admin {
 				</td>
 			</tr>
 			<tr>
+				<th scope="row"><label for="palec_login_background"><?php esc_html_e( 'Barva pozadí přihlášení', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="small-text code" style="width:8em" id="palec_login_background" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_background]" value="<?php echo esc_attr( (string) $settings['login_background'] ); ?>" placeholder="#f0f2f5" pattern="#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})" />
+					<p class="palec-field-desc"><?php esc_html_e( 'Kód barvy ve tvaru #1e293b. Prázdné = světle šedá.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_support_email"><?php esc_html_e( 'Kontakt na podporu', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<p><label for="palec_support_email"><?php esc_html_e( 'E-mail', 'palec-b-complex' ); ?></label><br />
+					<input type="email" class="regular-text" id="palec_support_email" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[support_email]" value="<?php echo esc_attr( (string) $settings['support_email'] ); ?>" placeholder="info@palec.net" />
+					</p>
+					<p><label for="palec_support_phone"><?php esc_html_e( 'Telefon', 'palec-b-complex' ); ?></label><br />
+					<input type="tel" class="regular-text" id="palec_support_phone" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[support_phone]" value="<?php echo esc_attr( (string) $settings['support_phone'] ); ?>" />
+					</p>
+					<p><label for="palec_support_url"><?php esc_html_e( 'Web', 'palec-b-complex' ); ?></label><br />
+					<input type="url" class="regular-text" id="palec_support_url" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[support_url]" value="<?php echo esc_attr( (string) $settings['support_url'] ); ?>" placeholder="https://palec.net" />
+					</p>
+					<p class="palec-field-desc"><?php esc_html_e( 'Ukáže se klientovi na nástěnce v bloku Podpora.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_admin_footer_text"><?php esc_html_e( 'Text v patičce administrace', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_admin_footer_text" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[admin_footer_text]" value="<?php echo esc_attr( (string) $settings['admin_footer_text'] ); ?>" />
+					<p class="palec-field-desc"><?php esc_html_e( 'Nahradí větu „Děkujeme, že používáte WordPress“.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Skrýt logo WordPressu', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[hide_wp_logo]" value="1" <?php checked( ! empty( $settings['hide_wp_logo'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Odstraní ikonu WordPressu s nabídkou z horní lišty.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Skrýt admin hlášky ostatním', 'palec-b-complex' ); ?></th>
 				<td>
 					<label>
@@ -624,9 +677,22 @@ class Palec_Admin {
 	 * @param array $settings Settings.
 	 */
 	private function render_tab_content( array $settings ) {
+		require_once PALEC_PATH . 'modules/class-post-order.php'; // The module may be off.
 		?>
 		<h2 class="title"><?php esc_html_e( 'Obrázky, komentáře a adresy', 'palec-b-complex' ); ?></h2>
 		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Řadit přetažením', 'palec-b-complex' ); ?></th>
+				<td>
+					<?php foreach ( Palec_Post_Order::available_types() as $name => $label ) : ?>
+						<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[order_post_types][]" value="<?php echo esc_attr( $name ); ?>" <?php checked( in_array( $name, Palec_Post_Order::types(), true ) ); ?> /> <?php echo esc_html( $label ); ?></label><br />
+					<?php endforeach; ?>
+					<?php if ( Palec_Post_Order::has_conflict() ) : ?>
+						<p><strong><?php esc_html_e( 'Řazení teď řídí jiný plugin. Až ho vypnete, převezme to B-Complex i s pořadím.', 'palec-b-complex' ); ?></strong></p>
+					<?php endif; ?>
+					<p class="palec-field-desc"><?php esc_html_e( 'U vybraných typů obsahu změníte pořadí v seznamu v administraci přetažením řádku a stejně se pak řadí na webu. Nové položky jsou nahoře. Neplatí tam, kde má výpis v šabloně nebo Elementoru nastavené vlastní řazení; v Elementoru zvolte „Menu Order“ a vzestupně.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Lightbox u obrázků', 'palec-b-complex' ); ?></th>
 				<td>
@@ -635,7 +701,7 @@ class Palec_Admin {
 						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
 					</label>
 					<p class="palec-field-desc">
-						<?php esc_html_e( 'Na stránkách s galerií nebo odkazy na JPG/PNG/WebP/GIF načte malý skript, který otevře obrázek přes celou obrazovku. Nezasahuje do editoru ani neinstaluje těžký galerijní plugin. Vypněte, pokud už téma nebo jiný plugin lightbox řeší (aby se neotevíraly dva překryvy).', 'palec-b-complex' ); ?>
+						<?php esc_html_e( 'Obrázky s odkazem na velkou verzi otevře přes celou obrazovku a jde listovat všemi obrázky na stránce (šipky, přejetí prstem). Nahrazuje Simple Lightbox. Galerie v Elementoru otevírá vlastní lightbox Elementoru; pokud ho v Nastavení webu → Lightbox vypnete, převezme je tenhle. Vypněte, když lightbox řeší téma nebo jiný plugin.', 'palec-b-complex' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -891,6 +957,8 @@ class Palec_Admin {
 	 * @param array $settings Settings.
 	 */
 	private function render_tab_monitor( array $settings ) {
+		require_once PALEC_PATH . 'modules/class-smtp.php'; // The module may be off.
+		$import = Palec_Settings::is_module_enabled( 'smtp' ) ? Palec_SMTP::find_import() : null;
 		?>
 		<h2 class="title"><?php esc_html_e( 'E-mail', 'palec-b-complex' ); ?></h2>
 		<table class="form-table" role="presentation">
@@ -931,8 +999,74 @@ class Palec_Admin {
 				</td>
 			</tr>
 		</table>
+		<h2 class="title"><?php esc_html_e( 'Odesílání přes SMTP', 'palec-b-complex' ); ?></h2>
+		<p class="palec-section-lead"><?php esc_html_e( 'Údaje najdete u poskytovatele e-mailu. Při uložení se B-Complex k serveru zkusí přihlásit; když to nejde, odesílání nezapne. Po změně účtu je potřeba znovu ověřit poštu pro 2FA na kartě Nástroje a nápověda.', 'palec-b-complex' ); ?></p>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Posílat přes SMTP', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[smtp_enabled]" value="1" <?php checked( ! empty( $settings['smtp_enabled'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p><strong><?php echo esc_html( Palec_SMTP::status_text() ); ?></strong></p>
+					<?php if ( $import ) : ?>
+						<p><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=palec_smtp_import' ), 'palec_smtp_import' ) ); ?>">
+							<?php
+							/* translators: 1: plugin, 2: server */
+							echo esc_html( sprintf( __( 'Převzít účet z pluginu %1$s (%2$s)', 'palec-b-complex' ), $import['plugin'], $import['host'] ) );
+							?>
+						</a></p>
+					<?php endif; ?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_smtp_host"><?php esc_html_e( 'SMTP server', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_smtp_host" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[smtp_host]" value="<?php echo esc_attr( (string) $settings['smtp_host'] ); ?>" placeholder="smtp.seznam.cz" autocomplete="off" />
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_smtp_secure"><?php esc_html_e( 'Zabezpečení', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<select id="palec_smtp_secure" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[smtp_secure]">
+						<option value="tls" <?php selected( $settings['smtp_secure'], 'tls' ); ?>>STARTTLS (587)</option>
+						<option value="ssl" <?php selected( $settings['smtp_secure'], 'ssl' ); ?>>SSL/TLS (465)</option>
+						<option value="none" <?php selected( $settings['smtp_secure'], 'none' ); ?>><?php esc_html_e( 'Žádné (nedoporučeno)', 'palec-b-complex' ); ?></option>
+					</select>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_smtp_port"><?php esc_html_e( 'Port', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" class="small-text" id="palec_smtp_port" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[smtp_port]" value="<?php echo esc_attr( (string) $settings['smtp_port'] ); ?>" min="1" max="65535" />
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_smtp_user"><?php esc_html_e( 'Přihlašovací jméno', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_smtp_user" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[smtp_user]" value="<?php echo esc_attr( (string) $settings['smtp_user'] ); ?>" placeholder="web@example.cz" autocomplete="off" />
+					<p class="palec-field-desc"><?php esc_html_e( 'Obvykle celá e-mailová adresa. Když výše nevyplníte e-mail odesílatele, použije se tahle.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_smtp_password"><?php esc_html_e( 'Heslo', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<?php if ( defined( 'PALEC_SMTP_PASSWORD' ) ) : ?>
+						<p><?php esc_html_e( 'Heslo je nastavené ve wp-config.php (PALEC_SMTP_PASSWORD).', 'palec-b-complex' ); ?></p>
+					<?php else : ?>
+						<input type="password" class="regular-text" id="palec_smtp_password" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[smtp_password_new]" value="" autocomplete="new-password" placeholder="<?php echo '' !== $settings['smtp_password'] ? esc_attr__( 'uložené, vyplňte jen při změně', 'palec-b-complex' ) : ''; ?>" />
+					<?php endif; ?>
+					<p class="palec-field-desc"><?php esc_html_e( 'Ukládá se zašifrované a do exportu nastavení se nedostane. U Gmailu a Microsoftu je potřeba heslo aplikace, běžné heslo nefunguje.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+		</table>
 		<h2 class="title"><?php esc_html_e( 'Co hlídat', 'palec-b-complex' ); ?></h2>
 		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="palec_history_days"><?php esc_html_e( 'Uchovávat historii změn (dny)', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" class="small-text" id="palec_history_days" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[history_days]" value="<?php echo esc_attr( (string) $settings['history_days'] ); ?>" min="1" max="3650" />
+					<p class="palec-field-desc"><?php esc_html_e( 'Starší záznamy se jednou denně smažou.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Fatální PHP chyby', 'palec-b-complex' ); ?></th>
 				<td>
@@ -1015,6 +1149,26 @@ class Palec_Admin {
 			</tr>
 		</table>
 		<?php
+	}
+
+	/**
+	 * State of the login address.
+	 *
+	 * @return string
+	 */
+	private function login_url_status() {
+		$slug = (string) Palec_Settings::get( 'login_slug', '' );
+		if ( defined( 'WPS_HIDE_LOGIN_VERSION' ) ) {
+			return __( 'Adresu teď řídí plugin WPS Hide Login. Vyplňte ji sem a pak ho vypněte.', 'palec-b-complex' );
+		}
+		if ( '' === $slug || ! Palec_Settings::is_module_enabled( 'login_url' ) ) {
+			return __( 'Přihlášení je na původní adrese wp-login.php.', 'palec-b-complex' );
+		}
+		if ( ! Palec_Login_URL::is_active() ) {
+			return __( 'Vlastní adresa neplatí: vyžaduje hezké adresy (Nastavení → Trvalé odkazy) a nefunguje v multisite.', 'palec-b-complex' );
+		}
+		/* translators: %s: URL */
+		return sprintf( __( 'Přihlašujete se na %s', 'palec-b-complex' ), Palec_Login_URL::url( $slug ) );
 	}
 
 	/**
