@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-**Verze:** 1.5.3
+**Verze:** 1.6.0
 
 Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
 
@@ -14,6 +14,16 @@ Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nast
 | AI crawlery allow/block | Ano — robots.txt |
 | Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
 | LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
+
+## Nové v 1.6.0
+
+- Přihlášení jen z ČR a SR: `wp-login.php` vrátí ostatním zemím chybu 403. Ve výchozím stavu zapnuto, **i na webech aktualizovaných ze starší verze**. Lze přidat povolené IP adresy a rozsahy; kdo plugin aktivuje ze zahraničí, má svou adresu povolenou automaticky. Nouzové vypnutí: `define( 'PALEC_DISABLE_LOGIN_COUNTRY', true );` ve `wp-config.php`.
+- Soubor `xmlrpc.php` se blokuje celý (403), dosud zůstávaly funkční pingbacky. Neplatí pro weby propojené přes Jetpack. Lze vypnout v nastavení.
+- Za Cloudflare se blokace po neúspěšných přihlášeních řídí skutečnou IP adresou návštěvníka, ne společnou adresou Cloudflare.
+- Nový modul Vlastní kódy (Nastavení → Vlastní kódy): PHP, HTML, CSS a JavaScript, náhrada za WPCode Lite včetně převzetí jeho kódů. Kód, který po zapnutí shodí web, se sám vypne. Nouzové vypnutí: `define( 'PALEC_DISABLE_SNIPPETS', true );` ve `wp-config.php`.
+- Bezpečnostní oprava: čištění nahrávaných SVG šlo obejít podvrženým typem souboru nebo zakódovaným odkazem. Nově projdou jen povolené kreslicí prvky.
+- Vypnuté komentáře: staré komentáře už nejdou číst ani přes REST API a RSS a šablona neukazuje jejich počet.
+- Seznam rozsahů CZ/SK je součástí pluginu (`data/ip-ranges.php`). Před vydáním nové verze ho obnovte: `php tools/aktualizovat-ip-rozsahy.php`.
 
 ## Nové v 1.5.3
 

@@ -21,6 +21,7 @@ class Palec_Media {
 		add_filter( 'upload_mimes', array( $this, 'allow_svg_upload' ) );
 		add_filter( 'wp_check_filetype_and_ext', array( $this, 'fix_svg_mime_type' ), 10, 4 );
 		add_filter( 'wp_handle_upload_prefilter', array( $this, 'sanitize_svg_upload' ) );
+		add_filter( 'wp_handle_sideload_prefilter', array( $this, 'sanitize_svg_upload' ) );
 
 		if ( Palec_Settings::is_lightbox_enabled() ) {
 			add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_lightbox' ) );
@@ -35,8 +36,7 @@ class Palec_Media {
 	 */
 	public function allow_svg_upload( $mimes ) {
 		if ( current_user_can( 'manage_options' ) ) {
-			$mimes['svg']  = 'image/svg+xml';
-			$mimes['svgz'] = 'image/svg+xml';
+			$mimes['svg'] = 'image/svg+xml';
 		}
 		return $mimes;
 	}
@@ -61,8 +61,8 @@ class Palec_Media {
 			$ext    = $parsed['ext'];
 		}
 
-		if ( in_array( $ext, array( 'svg', 'svgz' ), true ) ) {
-			$data['ext']  = 'svg' === $ext ? 'svg' : 'svgz';
+		if ( 'svg' === $ext ) {
+			$data['ext']  = 'svg';
 			$data['type'] = 'image/svg+xml';
 		}
 
@@ -70,62 +70,44 @@ class Palec_Media {
 	}
 
 	/**
-	 * Sanitize SVG on upload.
+	 * Clean an SVG before WordPress stores it.
 	 *
-	 * @param array $file Upload file array.
+	 * Decides by the file name: the type in the upload is sent by the browser and
+	 * anyone can change it.
+	 *
+	 * @param array $file Upload data.
 	 * @return array
 	 */
 	public function sanitize_svg_upload( $file ) {
-		if ( empty( $file['type'] ) || 'image/svg+xml' !== $file['type'] ) {
+		$name = isset( $file['name'] ) ? (string) $file['name'] : '';
+		$type = isset( $file['type'] ) ? (string) $file['type'] : '';
+		if ( 'svg' !== strtolower( pathinfo( $name, PATHINFO_EXTENSION ) ) && 'image/svg+xml' !== $type ) {
 			return $file;
 		}
 
-		if ( empty( $file['tmp_name'] ) || ! is_readable( $file['tmp_name'] ) ) {
-			return $file;
-		}
-
-		$contents = file_get_contents( $file['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$contents = ! empty( $file['tmp_name'] ) && is_readable( $file['tmp_name'] )
+			? file_get_contents( $file['tmp_name'] ) // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			: false;
 		if ( false === $contents ) {
 			$file['error'] = __( 'SVG soubor nelze načíst.', 'palec-b-complex' );
 			return $file;
 		}
 
-		$clean = $this->sanitize_svg_markup( $contents );
+		require_once PALEC_PATH . 'includes/class-svg-sanitizer.php';
+		$clean = Palec_SVG_Sanitizer::sanitize( $contents );
 		if ( '' === $clean ) {
-			$file['error'] = __( 'SVG soubor obsahuje nepověřený obsah a byl odmítnut.', 'palec-b-complex' );
+			$file['error'] = __( 'SVG soubor je poškozený nebo ho nelze bezpečně vyčistit (např. obsahuje entity). Zkuste ho z grafického programu vyexportovat znovu jako „prosté SVG“.', 'palec-b-complex' );
 			return $file;
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		file_put_contents( $file['tmp_name'], $clean );
+		if ( false === file_put_contents( $file['tmp_name'], $clean ) ) {
+			$file['error'] = __( 'Vyčištěný SVG soubor nelze uložit.', 'palec-b-complex' );
+			return $file;
+		}
+		$file['size'] = strlen( $clean );
 
 		return $file;
-	}
-
-	/**
-	 * Strip dangerous constructs from SVG markup.
-	 *
-	 * @param string $svg Raw SVG.
-	 * @return string
-	 */
-	private function sanitize_svg_markup( $svg ) {
-		// Reject if PHP or XML entity expansion tricks appear.
-		if ( preg_match( '/<\?(?:php|=)/i', $svg ) ) {
-			return '';
-		}
-
-		$svg = preg_replace( '/<script\b[^>]*>.*?<\/script>/is', '', $svg );
-		$svg = preg_replace( '/<foreignObject\b[^>]*>.*?<\/foreignObject>/is', '', $svg );
-		$svg = preg_replace( '/\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $svg );
-		$svg = preg_replace( '/\shref\s*=\s*("\s*javascript:[^"]*"|\'\s*javascript:[^\']*\')/i', '', $svg );
-		$svg = preg_replace( '/\sxlink:href\s*=\s*("\s*javascript:[^"]*"|\'\s*javascript:[^\']*\')/i', '', $svg );
-		$svg = preg_replace( '/<(?:use|image|a)\b[^>]*\b(?:href|xlink:href)\s*=\s*["\']\s*javascript:/i', '', $svg );
-
-		if ( ! preg_match( '/<svg\b/i', $svg ) ) {
-			return '';
-		}
-
-		return $svg;
 	}
 
 	/**

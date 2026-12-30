@@ -3,7 +3,7 @@
  * Plugin Name:       Palec.net B-Complex
  * Plugin URI:        https://palec.net
  * Description:       Agenturní plugin pro standardizaci, bezpečnost a vylepšení klientských webů.
- * Version:           1.5.3
+ * Version:           1.6.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            palec.net
@@ -19,12 +19,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PALEC_VERSION', '1.5.3' );
+define( 'PALEC_VERSION', '1.6.0' );
 define( 'PALEC_FILE', __FILE__ );
 define( 'PALEC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PALEC_URL', plugin_dir_url( __FILE__ ) );
 
 require_once PALEC_PATH . 'includes/class-settings.php';
+require_once PALEC_PATH . 'includes/class-client-ip.php';
 require_once PALEC_PATH . 'includes/class-mail-verification.php';
 require_once PALEC_PATH . 'includes/class-updater.php';
 
@@ -130,6 +131,7 @@ final class Palec_Core {
 			'schema'           => array( 'class-schema.php', 'Palec_Schema' ),
 			'seo_inventory'    => array( 'class-seo-inventory.php', 'Palec_SEO_Inventory' ),
 			'admin_notices'    => array( 'class-admin-notices.php', 'Palec_Admin_Notices' ),
+			'snippets'         => array( 'class-snippets.php', 'Palec_Snippets' ),
 		);
 
 		foreach ( $modules as $slug => $meta ) {
@@ -171,6 +173,7 @@ function palec_b_complex_deactivate() {
 }
 
 register_activation_hook( __FILE__, array( 'Palec_Mail_Verification', 'on_activation' ) );
+register_activation_hook( __FILE__, array( 'Palec_Client_IP', 'on_activation' ) );
 register_deactivation_hook( __FILE__, 'palec_b_complex_deactivate' );
 
 Palec_Core::get_instance();

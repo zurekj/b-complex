@@ -321,6 +321,36 @@ class Palec_Admin {
 						</td>
 					</tr>
 					<tr>
+						<th scope="row"><?php esc_html_e( 'Přihlášení jen z ČR a SR', 'palec-b-complex' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_country_limit]" value="1" <?php checked( ! empty( $settings['login_country_limit'] ) ); ?> />
+								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+							</label>
+							<p class="palec-field-desc">
+								<?php esc_html_e( 'Stránku wp-login.php uvidí jen návštěvníci z České republiky a Slovenska, ostatním se vrátí chyba 403. Týká se i obnovy hesla. Odhlášení, stránky chráněné heslem a přihlášení přes vlastní formulář (např. Můj účet ve WooCommerce) fungují odkudkoliv. Vypněte na webech, kde se přes wp-login.php přihlašují lidé ze zahraničí. Vyžaduje zapnutý modul Ochrana přihlášení. Nouzové vypnutí ve wp-config.php: define( \'PALEC_DISABLE_LOGIN_COUNTRY\', true );', 'palec-b-complex' ); ?>
+							</p>
+							<p><strong><?php echo esc_html( $this->login_country_status() ); ?></strong></p>
+							<p class="palec-field-desc">
+								<label for="palec_login_country_allowlist"><?php esc_html_e( 'Povolené IP adresy odjinud (jedna na řádek, lze i rozsah, např. 203.0.113.0/24):', 'palec-b-complex' ); ?></label>
+							</p>
+							<textarea class="large-text code" rows="3" style="max-width:640px" id="palec_login_country_allowlist"
+								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_country_allowlist]"><?php echo esc_textarea( $settings['login_country_allowlist'] ); ?></textarea>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Zablokovat xmlrpc.php', 'palec-b-complex' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[block_xmlrpc]" value="1" <?php checked( ! empty( $settings['block_xmlrpc'] ) ); ?> />
+								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+							</label>
+							<p class="palec-field-desc">
+								<?php esc_html_e( 'Na každý požadavek na xmlrpc.php odpoví chybou 403 a vypne příchozí pingbacky a trackbacky. Na webu propojeném přes Jetpack (i WooPayments) se neuplatní, protože ten soubor potřebuje. Vypněte, pokud web spravujete mobilní aplikací WordPress. Vyžaduje zapnutý modul Základní bezpečnost webu.', 'palec-b-complex' ); ?>
+							</p>
+						</td>
+					</tr>
+					<tr>
 						<th scope="row"><label for="palec_login_logo_url"><?php esc_html_e( 'URL loga na přihlášení', 'palec-b-complex' ); ?></label></th>
 						<td>
 							<input type="url" class="regular-text" id="palec_login_logo_url"
@@ -418,7 +448,7 @@ class Palec_Admin {
 								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
 							</label>
 							<p class="palec-field-desc">
-								<?php esc_html_e( 'Zavře komentáře i trackbacky na celém webu, schová menu Komentáře a widget na nástěnce. Vhodné pro firemní / brochure weby bez diskuse. Pokud klient komentáře opravdu používá (blog s moderací), odškrtněte — nebo celý modul Komentáře vypněte.', 'palec-b-complex' ); ?>
+								<?php esc_html_e( 'Zavře komentáře i trackbacky na celém webu, schová menu Komentáře a widget na nástěnce. Staré komentáře se přestanou zobrazovat, ale nesmažou se. Ve WooCommerce vypne i recenze produktů. Vhodné pro firemní / brochure weby bez diskuse. Pokud klient komentáře opravdu používá (blog s moderací), odškrtněte — nebo celý modul Komentáře vypněte.', 'palec-b-complex' ); ?>
 							</p>
 						</td>
 					</tr>
@@ -844,6 +874,30 @@ class Palec_Admin {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * How the country limit sees the current administrator.
+	 *
+	 * @return string
+	 */
+	private function login_country_status() {
+		$check   = Palec_Client_IP::check_login_country();
+		$reasons = array(
+			'country'   => __( 'je z ČR nebo SR, přihlásíte se', 'palec-b-complex' ),
+			'allowlist' => __( 'je mezi povolenými, přihlásíte se', 'palec-b-complex' ),
+			'local'     => __( 'je z vnitřní sítě. Web zřejmě běží za proxy, která skutečnou adresu nepředává, a omezení proto nikoho nezastaví', 'palec-b-complex' ),
+			'no_data'   => __( 'nejde ověřit, chybí soubor data/ip-ranges.php. Omezení nikoho nezastaví', 'palec-b-complex' ),
+			'foreign'   => __( 'není z ČR ani SR. Než omezení zapnete, přidejte ji mezi povolené', 'palec-b-complex' ),
+			'unknown'   => __( 'není známá, omezení nikoho nezastaví', 'palec-b-complex' ),
+		);
+
+		return sprintf(
+			/* translators: 1: IP address, 2: result */
+			__( 'Vaše IP adresa %1$s %2$s.', 'palec-b-complex' ),
+			$check['ip'],
+			$reasons[ $check['reason'] ]
+		);
 	}
 
 	/**

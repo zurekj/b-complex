@@ -20,6 +20,10 @@ class Palec_Security {
 	 */
 	public function __construct() {
 		add_filter( 'xmlrpc_enabled', '__return_false' );
+		if ( Palec_Settings::get( 'block_xmlrpc', 1 ) ) {
+			// Late enough for Jetpack classes to exist, before anything is processed.
+			add_action( 'init', array( $this, 'block_xmlrpc' ), 0 );
+		}
 
 		// Before core redirect_canonical() (priority 10), which would reveal the username.
 		add_action( 'template_redirect', array( $this, 'disable_author_archives' ), 1 );
@@ -33,6 +37,54 @@ class Palec_Security {
 		add_filter( 'script_loader_src', array( $this, 'mask_version_query' ), 15 );
 
 		add_filter( 'map_meta_cap', array( $this, 'disallow_file_edit' ), 10, 2 );
+	}
+
+	/**
+	 * Refuse every request to xmlrpc.php and stop advertising pingbacks.
+	 *
+	 * The xmlrpc_enabled filter only covers methods that need a login; pingbacks
+	 * and system.multicall would keep working. Sites connected through Jetpack
+	 * (also WooPayments etc.) need the file, so those are left alone.
+	 */
+	public function block_xmlrpc() {
+		if ( $this->uses_jetpack_connection() ) {
+			return;
+		}
+
+		if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
+			status_header( 403 );
+			nocache_headers();
+			header( 'Content-Type: text/plain; charset=utf-8' );
+			echo 'XML-RPC is disabled.';
+			exit;
+		}
+
+		add_filter( 'pings_open', '__return_false' );
+		add_filter( 'wp_headers', array( $this, 'remove_pingback_header' ) );
+	}
+
+	/**
+	 * Whether the site is connected to WordPress.com through Jetpack.
+	 *
+	 * @return bool
+	 */
+	private function uses_jetpack_connection() {
+		if ( ! class_exists( 'Automattic\Jetpack\Connection\Manager' ) ) {
+			return false;
+		}
+		$tokens = get_option( 'jetpack_private_options' );
+		return is_array( $tokens ) && ! empty( $tokens['blog_token'] );
+	}
+
+	/**
+	 * Drop the X-Pingback header.
+	 *
+	 * @param array $headers HTTP headers.
+	 * @return array
+	 */
+	public function remove_pingback_header( $headers ) {
+		unset( $headers['X-Pingback'] );
+		return $headers;
 	}
 
 	/**

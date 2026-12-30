@@ -53,6 +53,7 @@ class Palec_Settings {
 				'schema'           => 1,
 				'seo_inventory'    => 1,
 				'admin_notices'    => 1,
+				'snippets'         => 1,
 			),
 			'enable_2fa'              => 1,
 			'enable_lightbox'         => 1,
@@ -60,6 +61,9 @@ class Palec_Settings {
 			'locked_plugins'          => '',
 			'login_max_attempts'      => 5,
 			'login_lockout_minutes'   => 15,
+			'login_country_limit'     => 1,
+			'login_country_allowlist' => '',
+			'block_xmlrpc'            => 1,
 			'login_logo_url'          => '',
 			'alert_email'             => '',
 			'min_password_length'     => 12,
@@ -139,6 +143,7 @@ class Palec_Settings {
 			'schema'           => 'PALEC_DISABLE_SCHEMA',
 			'seo_inventory'    => 'PALEC_DISABLE_SEO_INVENTORY',
 			'admin_notices'    => 'PALEC_DISABLE_ADMIN_NOTICES',
+			'snippets'         => 'PALEC_DISABLE_SNIPPETS',
 		);
 	}
 
@@ -178,6 +183,7 @@ class Palec_Settings {
 			'schema'           => __( 'Schema.org / FAQ (základ)', 'palec-b-complex' ),
 			'seo_inventory'    => __( 'SEO inventura (obsah vs sitemap)', 'palec-b-complex' ),
 			'admin_notices'    => __( 'Skrýt admin hlášky pluginů/šablon', 'palec-b-complex' ),
+			'snippets'         => __( 'Vlastní kódy', 'palec-b-complex' ),
 		);
 	}
 
@@ -188,14 +194,14 @@ class Palec_Settings {
 	 */
 	public static function module_descriptions() {
 		return array(
-			'security'         => __( 'Vypne XML-RPC (častý vektor brute-force), skryje výpis uživatelů přes ?author= a veřejný REST endpoint /wp/v2/users, odstraní hlášení verze WordPressu a zakáže úpravu kódu šablon/pluginů přímo v administraci. REST API jako takové nechává zapnuté — Application Passwords pro automatizovanou synchronizaci se ovládají zvlášť níže.', 'palec-b-complex' ),
+			'security'         => __( 'Vypne XML-RPC (častý vektor brute-force; úplné zablokování souboru xmlrpc.php je samostatná volba níže), skryje výpis uživatelů přes ?author= a veřejný REST endpoint /wp/v2/users, odstraní hlášení verze WordPressu a zakáže úpravu kódu šablon/pluginů přímo v administraci. REST API jako takové nechává zapnuté — Application Passwords pro automatizovanou synchronizaci se ovládají zvlášť níže.', 'palec-b-complex' ),
 			'login_protection' => __( 'Na wp-login.php přidá viditelnou matematickou captcha, po opakovaných neúspěšných pokusech zablokuje IP a u administrátorů vyžaduje druhý krok — kód z e-mailu (2FA lze zvlášť vypnout níže). Výrazně zpomalí uhádnutí hesla a zneužití uniklých přihlašovacích údajů.', 'palec-b-complex' ),
 			'user_guard'       => __( 'Účty uvedené v „Chráněné user ID“ nelze ostatními administrátory smazat, editovat ani jim měnit roli/heslo; ze seznamu uživatelů jsou pro ně skryté. Zachrání master účet agentury před tím, že si klient „omylem“ převezme nebo smaže přístup.', 'palec-b-complex' ),
 			'file_monitor'     => __( 'Pravidelně spočítá hash souborů wp-config.php a .htaccess. Při neočekávané změně pošle e-mail. Pomáhá včas odhalit zásah malware nebo nechtěnou úpravu na hostingu — bez zbytečné zátěže při každém načtení webu.', 'palec-b-complex' ),
 			'hardening'        => __( 'Odstraní z HTML hlavičky stránky zastaralé a zbytečné odkazy (RSD, Windows Live Writer, shortlink, oEmbed discovery) a vypne emoji skripty WordPressu. Méně requestů, méně balastu, menší stopa pro skenery.', 'palec-b-complex' ),
 			'performance'      => __( 'Vypne Heartbeat API na frontendu (méně zátěže hostingu), v administraci ho zpomalí a omezí počet ukládaných revizí příspěvků. Databáze méně bobtná a server není zbytečně „pingán“ každých pár sekund.', 'palec-b-complex' ),
 			'typography'       => __( 'Do nadpisů, obsahu a perexu automaticky vkládá nedělitelnou mezeru za jednopísmenné a krátké předložky/spojky (a, i, k, s, v, z, do, na…). Text se na konci řádku „nevisí“ osamocené předložky — typické pro kvalitní českou sazbu.', 'palec-b-complex' ),
-			'media'            => __( 'Povolí nahrávání SVG do knihovny médií pouze administrátorům a před uložením odstraní nebezpečné části (scripty, on* handlery). Lightbox (samostatná volba níže) otevře odkazy na obrázky v lehkém překryvu bez těžkého pluginu třetí strany.', 'palec-b-complex' ),
+			'media'            => __( 'Povolí nahrávání SVG do knihovny médií pouze administrátorům a před uložením v nich ponechá jen bezpečné kreslicí prvky (žádné skripty ani odkazy na cizí soubory). Lightbox (samostatná volba níže) otevře odkazy na obrázky v lehkém překryvu bez těžkého pluginu třetí strany.', 'palec-b-complex' ),
 			'agency'           => __( 'Upraví přihlašovací obrazovku, přidá dashboard widget s kontaktem na podporu, schová riziková menu (nástroje, šablony…) nechráněným adminům a u vybraných pluginů skryje tlačítko Deaktivovat. Snižuje riziko, že klient rozbije provoz webu.', 'palec-b-complex' ),
 			'acf'              => __( 'Na produkčním prostředí skryje administrační rozhraní Advanced Custom Fields, aby klient nesmazal nebo nepřejmenoval pole a neshodil frontend. Pokud téma obsahuje složku acf-json, preferuje synchronizaci přes Local JSON.', 'palec-b-complex' ),
 			'client_role'      => __( 'Vytvoří roli „Klient“ (palec_client): může spravovat obsah a média, ale nesmí instalovat pluginy, měnit šablony, uživatele ani nastavení webu. Ideální místo Administrator pro běžné klientské účty — méně oprávnění = méně nehod.', 'palec-b-complex' ),
@@ -217,6 +223,7 @@ class Palec_Settings {
 			'schema'           => __( 'Lehké JSON-LD: Organization/LocalBusiness + WebSite, u příspěvků/stránek typ schématu (WebPage, Article, FAQPage, Service) a FAQ řádky Otázka | Odpověď. Pokud běží Rank Math / Yoast, výstup se automaticky vypne (aby nevznikly duplicitní schema).', 'palec-b-complex' ),
 			'seo_inventory'    => __( 'Týdně porovná počet publikovaných položek s počtem URL ve sitemap. Upozorní na chybějící/rozbitou sitemap nebo velký nesoulad. Neumí nahradit GSC „Page indexing“ (to vyžaduje OAuth u každé property) — hlídá lokální příčiny děr v indexaci.', 'palec-b-complex' ),
 			'admin_notices'    => __( 'Skryje vyskakovací / horní hlášky a nabídky z pluginů a šablon (Woo, Rank Math, Elementor, licence, „upgradujte“…). Chráněné (master) účty je stále vidí. Bez vyplněných chráněných ID se hlášky skryjí jen uživatelům bez práv administrátora. Na stránce nastavení B-Complex zůstávají naše vlastní hlášky viditelné.', 'palec-b-complex' ),
+			'snippets'         => __( 'Vlastní PHP, HTML, CSS a JavaScript bez zásahu do šablony (Nastavení → Vlastní kódy). Nahrazuje WPCode Lite a umí z něj kódy převzít. Upravovat je smí jen chráněné (master) účty; pokud žádné nejsou nastavené, pak všichni administrátoři. Vypnutím modulu přestanou běžet všechny vlastní kódy, uložené ale zůstanou.', 'palec-b-complex' ),
 		);
 	}
 
@@ -389,6 +396,18 @@ class Palec_Settings {
 	}
 
 	/**
+	 * Whether the login page is limited to the allowed countries.
+	 *
+	 * @return bool
+	 */
+	public static function is_login_country_limited() {
+		if ( defined( 'PALEC_DISABLE_LOGIN_COUNTRY' ) && PALEC_DISABLE_LOGIN_COUNTRY ) {
+			return false;
+		}
+		return (bool) self::get( 'login_country_limit', 1 );
+	}
+
+	/**
 	 * Login logo URL.
 	 *
 	 * @return string
@@ -474,6 +493,32 @@ class Palec_Settings {
 		$output['locked_plugins']        = isset( $input['locked_plugins'] ) ? sanitize_textarea_field( $input['locked_plugins'] ) : '';
 		$output['login_max_attempts']    = isset( $input['login_max_attempts'] ) ? max( 1, absint( $input['login_max_attempts'] ) ) : 5;
 		$output['login_lockout_minutes'] = isset( $input['login_lockout_minutes'] ) ? max( 1, absint( $input['login_lockout_minutes'] ) ) : 15;
+		$output['block_xmlrpc']          = ! empty( $input['block_xmlrpc'] ) ? 1 : 0;
+
+		$allowlist   = isset( $input['login_country_allowlist'] ) ? Palec_Client_IP::parse_ranges( sanitize_textarea_field( $input['login_country_allowlist'] ) ) : array();
+		$was_limited = ! empty( $output['login_country_limit'] );
+		$output['login_country_allowlist'] = implode( "\n", $allowlist );
+		$output['login_country_limit']     = ! empty( $input['login_country_limit'] ) ? 1 : 0;
+
+		// Never let an administrator switch on a limit that would lock them out.
+		if ( $output['login_country_limit'] && ! $was_limited ) {
+			$check = Palec_Client_IP::check_login_country( $output['login_country_allowlist'] );
+			if ( ! $check['allowed'] ) {
+				$output['login_country_limit'] = 0;
+				if ( function_exists( 'add_settings_error' ) ) {
+					add_settings_error(
+						self::OPTION_KEY,
+						'palec_login_country',
+						sprintf(
+							/* translators: %s: IP address */
+							__( 'Omezení přihlášení na ČR a SR zůstalo vypnuté: vaše IP adresa %s není z ČR ani SR a zamkli byste se. Přidejte ji mezi povolené adresy a uložte znovu.', 'palec-b-complex' ),
+							$check['ip']
+						)
+					);
+				}
+			}
+		}
+
 		$output['login_logo_url']        = isset( $input['login_logo_url'] ) ? esc_url_raw( $input['login_logo_url'] ) : '';
 		$output['min_password_length']   = isset( $input['min_password_length'] ) ? max( 8, absint( $input['min_password_length'] ) ) : 12;
 		$output['mail_from_name']        = isset( $input['mail_from_name'] ) ? sanitize_text_field( $input['mail_from_name'] ) : '';

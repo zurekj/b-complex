@@ -1,6 +1,6 @@
 <?php
 /**
- * Login protection: math captcha, limit login attempts, email 2FA for admins.
+ * Login protection: country limit, math captcha, limit login attempts, email 2FA for admins.
  *
  * @package Palec_B_Complex
  */
@@ -28,6 +28,10 @@ class Palec_Login_Protection {
 	 * Hook registrations.
 	 */
 	public function __construct() {
+		if ( Palec_Settings::is_login_country_limited() ) {
+			add_action( 'login_init', array( $this, 'enforce_login_country' ), 0 );
+		}
+
 		add_action( 'login_form', array( $this, 'render_captcha_field' ) );
 		add_action( 'login_form_palec_otp', array( $this, 'render_otp_page' ) );
 		add_action( 'login_enqueue_scripts', array( $this, 'enqueue_login_styles' ) );
@@ -63,13 +67,71 @@ class Palec_Login_Protection {
 	}
 
 	/**
-	 * Client IP (best effort).
+	 * Refuse wp-login.php to visitors outside the allowed countries.
+	 */
+	public function enforce_login_country() {
+		if ( $this->is_public_login_action() ) {
+			return;
+		}
+
+		$check = Palec_Client_IP::check_login_country();
+		if ( $check['allowed'] ) {
+			return;
+		}
+
+		wp_die(
+			esc_html(
+				sprintf(
+					/* translators: %s: IP address */
+					__( 'Přihlášení je povolené jen z České republiky a Slovenska. Pokud se potřebujete přihlásit odjinud, pošlete správci webu svou IP adresu: %s', 'palec-b-complex' ),
+					$check['ip']
+				)
+			),
+			esc_html__( 'Přístup odepřen', 'palec-b-complex' ),
+			array( 'response' => 403 )
+		);
+	}
+
+	/**
+	 * Actions of wp-login.php meant for ordinary visitors: logging out, the form of
+	 * a password-protected post and the confirmation of a privacy request.
+	 *
+	 * GET and POST are both checked: the OTP step reads GET only, so a mismatched
+	 * pair must not slip through.
+	 *
+	 * @return bool
+	 */
+	private function is_public_login_action() {
+		// phpcs:disable WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+		if ( isset( $_GET['key'] ) || isset( $_GET['checkemail'] ) ) {
+			return false; // Core switches to another action.
+		}
+
+		$actions = array();
+		if ( isset( $_GET['action'] ) ) {
+			$actions[] = $_GET['action'];
+		}
+		if ( isset( $_POST['action'] ) ) {
+			$actions[] = $_POST['action'];
+		}
+		// phpcs:enable
+
+		foreach ( $actions as $action ) {
+			if ( ! in_array( $action, array( 'logout', 'postpass', 'confirmaction' ), true ) ) {
+				return false;
+			}
+		}
+		return ! empty( $actions );
+	}
+
+	/**
+	 * Visitor IP; behind Cloudflare the real one, not the shared proxy address.
 	 *
 	 * @return string
 	 */
 	private function client_ip() {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '0.0.0.0';
-		return $ip;
+		$ip = Palec_Client_IP::get();
+		return '' !== $ip ? $ip : '0.0.0.0';
 	}
 
 	/**
