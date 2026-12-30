@@ -28,7 +28,7 @@ class Palec_Comments {
 		add_filter( 'comments_array', '__return_empty_array', 10, 2 );
 		add_action( 'wp_dashboard_setup', array( $this, 'remove_dashboard_widget' ) );
 		add_action( 'admin_menu', array( $this, 'remove_menu' ) );
-		add_action( 'init', array( $this, 'remove_admin_bar' ), 100 );
+		add_action( 'admin_bar_menu', array( $this, 'remove_admin_bar' ), 999 );
 		add_filter( 'feed_links_show_comments_feed', '__return_false' );
 		add_filter( 'get_comments_number', array( $this, 'hide_count' ) );
 		add_filter( 'rest_endpoints', array( $this, 'restrict_rest_route' ) );
@@ -103,10 +103,10 @@ class Palec_Comments {
 
 	/**
 	 * Remove comments from admin bar.
+	 *
+	 * @param WP_Admin_Bar $bar Admin bar.
 	 */
-	public function remove_admin_bar() {
-		if ( is_admin_bar_showing() ) {
-			remove_action( 'admin_bar_menu', 'wp_admin_bar_comments_menu', 60 );
-		}
+	public function remove_admin_bar( $bar ) {
+		$bar->remove_node( 'comments' );
 	}
 }

@@ -295,9 +295,9 @@ class Palec_Mail_Verification {
 					isset( $state['time'] ) ? wp_date( 'j. n. Y H:i', (int) $state['time'] ) : ''
 				);
 			case 'legacy':
-				return __( 'Stav: 2FA běží z předchozí verze, pošta zatím nebyla ověřena. Doporučujeme ji ověřit níže v Nástrojích.', 'palec-b-complex' );
+				return __( 'Stav: 2FA běží z předchozí verze, pošta zatím nebyla ověřena. Doporučujeme ji ověřit na kartě Nástroje a nápověda.', 'palec-b-complex' );
 			default:
-				return __( 'Stav: 2FA čeká na ověření pošty (níže v Nástrojích). Do té doby se přihlašuje bez kódu.', 'palec-b-complex' );
+				return __( 'Stav: 2FA čeká na ověření pošty (karta Nástroje a nápověda). Do té doby se přihlašuje bez kódu.', 'palec-b-complex' );
 		}
 	}
 

@@ -1,6 +1,6 @@
 # Palec.net B-Complex
 
-**Verze:** 1.6.0
+**Verze:** 1.7.0
 
 Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nastavení → B-Complex**.
 
@@ -14,6 +14,12 @@ Agenturní WordPress plugin — klasická instalace ZIP → Aktivovat → **Nast
 | AI crawlery allow/block | Ano — robots.txt |
 | Základní Schema + FAQ per-page | Ano — vypne se při Rank Math/Yoast |
 | LCP / kontrast / obrázky | Ano — PageSpeed Insights API (ne GSC OAuth) |
+
+## Nové v 1.7.0
+
+- Nastavení je rozdělené do karet podle témat a dá se v něm hledat. Přepínač modulu je na stejné kartě jako jeho podrobné volby.
+- Vlastní kódy jsou jednou z karet, z menu Nastavení zmizely.
+- Oprava: při vypnutých komentářích zmizí jejich ikona i z horní lišty.
 
 ## Nové v 1.6.0
 

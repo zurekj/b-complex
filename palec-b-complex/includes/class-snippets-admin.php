@@ -21,6 +21,8 @@ class Palec_Snippets_Admin {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_init', array( $this, 'handle_post' ) );
 		add_action( 'admin_notices', array( $this, 'error_notice' ) );
+		add_action( 'admin_head', array( $this, 'hide_menu_item' ) );
+		add_filter( 'submenu_file', array( $this, 'highlight_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
 
@@ -30,7 +32,7 @@ class Palec_Snippets_Admin {
 	 *
 	 * @return bool
 	 */
-	private function can_manage() {
+	public static function can_manage() {
 		return Palec_Settings::current_user_can_manage() && ( ! is_multisite() || is_super_admin() );
 	}
 
@@ -48,7 +50,7 @@ class Palec_Snippets_Admin {
 	 * Menu item.
 	 */
 	public function register_menu() {
-		if ( ! $this->can_manage() ) {
+		if ( ! self::can_manage() ) {
 			return;
 		}
 		add_options_page(
@@ -58,6 +60,24 @@ class Palec_Snippets_Admin {
 			Palec_Snippets::PAGE_SLUG,
 			array( $this, 'render_page' )
 		);
+	}
+
+	/**
+	 * The page is reached through a tab of the B-Complex settings, not from the menu.
+	 * Removed only here: earlier, WordPress would refuse access to the page.
+	 */
+	public function hide_menu_item() {
+		remove_submenu_page( 'options-general.php', Palec_Snippets::PAGE_SLUG );
+	}
+
+	/**
+	 * Highlight B-Complex in the menu while editing snippets.
+	 *
+	 * @param string|null $file Submenu file.
+	 * @return string|null
+	 */
+	public function highlight_menu( $file ) {
+		return isset( $GLOBALS['plugin_page'] ) && Palec_Snippets::PAGE_SLUG === $GLOBALS['plugin_page'] ? 'palec-b-complex' : $file;
 	}
 
 	/**
@@ -100,7 +120,7 @@ class Palec_Snippets_Admin {
 	 * Tell master accounts about failing snippets.
 	 */
 	public function error_notice() {
-		if ( ! $this->can_manage() ) {
+		if ( ! self::can_manage() ) {
 			return;
 		}
 
@@ -134,7 +154,7 @@ class Palec_Snippets_Admin {
 		if ( ! isset( $_POST['palec_snippet_action'], $_GET['page'] ) || Palec_Snippets::PAGE_SLUG !== $_GET['page'] ) {
 			return;
 		}
-		if ( ! $this->can_manage() ) {
+		if ( ! self::can_manage() ) {
 			wp_die( esc_html__( 'Přístup odepřen.', 'palec-b-complex' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'palec_snippets' );
@@ -417,7 +437,7 @@ class Palec_Snippets_Admin {
 	 * Render the list or the edit form.
 	 */
 	public function render_page() {
-		if ( ! $this->can_manage() ) {
+		if ( ! self::can_manage() ) {
 			return;
 		}
 
@@ -436,15 +456,17 @@ class Palec_Snippets_Admin {
 		);
 
 		echo '<div class="wrap">';
+		echo '<h1>' . esc_html__( 'Palec.net B-Complex', 'palec-b-complex' ) . '</h1><hr class="wp-header-end">';
+		Palec_Admin::render_nav( 'snippets' );
 		if ( null === $edit ) {
 			printf(
-				'<h1 class="wp-heading-inline">%s</h1> <a href="%s" class="page-title-action">%s</a><hr class="wp-header-end">',
+				'<h2 class="wp-heading-inline">%s</h2> <a href="%s" class="page-title-action">%s</a>',
 				esc_html__( 'Vlastní kódy', 'palec-b-complex' ),
 				esc_url( $this->url( array( 'edit' => 0 ) ) ),
 				esc_html__( 'Přidat kód', 'palec-b-complex' )
 			);
 		} else {
-			printf( '<h1>%s</h1>', $edit ? esc_html__( 'Upravit kód', 'palec-b-complex' ) : esc_html__( 'Nový kód', 'palec-b-complex' ) );
+			printf( '<h2>%s</h2>', $edit ? esc_html__( 'Upravit kód', 'palec-b-complex' ) : esc_html__( 'Nový kód', 'palec-b-complex' ) );
 		}
 		if ( isset( $messages[ $done ] ) ) {
 			printf( '<div class="notice notice-success is-dismissible"><p>%s</p></div>', esc_html( $messages[ $done ] ) );

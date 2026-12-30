@@ -1,6 +1,6 @@
 === Palec.net B-Complex ===
 Contributors: palecnet
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
@@ -13,6 +13,9 @@ Agenturní plugin pro bezpečnost, odlehčení a správu klientských WordPress 
 Agenturní plugin. Aktualizace jdou z GitHub Releases (zurekj/b-complex), ne z wordpress.org.
 
 == Changelog ==
+
+= 1.7.0 =
+* Nastavení rozdělené do karet, vyhledávání v nastavení, Vlastní kódy jako karta
 
 = 1.6.0 =
 * Přihlášení jen z ČR a SR, úplné zablokování xmlrpc.php, správná IP adresa za Cloudflare

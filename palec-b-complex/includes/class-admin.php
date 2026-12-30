@@ -49,10 +49,16 @@ class Palec_Admin {
 			.palec-tools .button{margin:0 8px 8px 0}
 			.palec-tools-block{margin:0 0 1.25em}
 			.palec-tools-block:last-child{margin-bottom:0}
+			.palec-search{margin:16px 0 4px}
+			.palec-search [role=status]{margin-left:8px;color:#50575e}
+			.palec-save{position:sticky;bottom:0;z-index:1;padding:12px 0;background:#f0f0f1;border-top:1px solid #dcdcde}
+			.palec-panel{scroll-margin-top:3000px}
+			.palec-js .palec-panel:not(.is-open),.palec-panel [hidden],.palec-save[hidden]{display:none!important}
 		';
 		wp_register_style( 'palec-admin', false, array(), PALEC_VERSION );
 		wp_enqueue_style( 'palec-admin' );
 		wp_add_inline_style( 'palec-admin', $css );
+		wp_enqueue_script( 'palec-admin', PALEC_URL . 'assets/js/admin-tabs.js', array(), PALEC_VERSION, true );
 	}
 
 	/**
@@ -195,598 +201,33 @@ class Palec_Admin {
 		}
 
 		$settings = Palec_Settings::all();
-		$labels   = Palec_Settings::module_labels();
-		$descs    = Palec_Settings::module_descriptions();
 		$this->render_notices();
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Palec.net B-Complex', 'palec-b-complex' ); ?> <span class="description">v<?php echo esc_html( PALEC_VERSION ); ?></span></h1>
 
-			<div class="palec-admin-intro">
-				<p>
-					<?php esc_html_e( 'Tento plugin sjednocuje bezpečnost, odlehčení a „blbuvzdornost“ napříč klientskými weby. Jednotlivé funkce zapnete nebo vypnete níže — vypínejte jen to, co konkrétnímu webu opravdu překáží (např. konflikt s jiným řešením).', 'palec-b-complex' ); ?>
-				</p>
-				<p>
-					<?php esc_html_e( 'Po prvním spuštění doporučujeme: 1) uložit své user ID do „Chráněné user ID“, 2) ověřit poštu kódem z e-mailu (tím se zapne 2FA), 3) klientům přiřadit roli „Klient“ místo plného Administrátora. Konstanty v wp-config.php (pokud je použijete) mají vždy přednost před touto stránkou.', 'palec-b-complex' ); ?>
-				</p>
-				<p>
-					<strong><?php esc_html_e( 'Aktualizace z GitHubu:', 'palec-b-complex' ); ?></strong>
-					<?php esc_html_e( 'nové verze uvidíte na stránce Pluginy i v InfiniteWP. Plugin musí zůstat v wp-content/plugins/ (ne mu-plugins).', 'palec-b-complex' ); ?>
-					<a href="#palec-update"><?php esc_html_e( 'Stav a ruční kontrola', 'palec-b-complex' ); ?></a>
-				</p>
-			</div>
+			<?php self::render_nav( 'security' ); ?>
+			<p class="palec-search">
+				<label for="palec-search"><?php esc_html_e( 'Hledat v nastavení:', 'palec-b-complex' ); ?></label>
+				<input type="search" id="palec-search" class="regular-text" autocomplete="off" placeholder="<?php esc_attr_e( 'např. SVG, 2FA, heslo', 'palec-b-complex' ); ?>" />
+				<span id="palec-search-status" role="status"></span>
+			</p>
 
-			<form method="post" action="options.php">
-				<?php settings_fields( 'palec_b_complex_group' ); ?>
-
-				<h2 class="title"><?php esc_html_e( 'Moduly', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'Každý modul je izolovaná sada funkcí. Vypnutím modulu se odpojí jeho hooky — zbytek pluginu běží dál. Ve výchozím stavu je vše zapnuté bezpečnými hodnotami vhodnými pro většinu produkčních webů.', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<?php foreach ( $labels as $slug => $label ) : ?>
-						<tr>
-							<th scope="row"><?php echo esc_html( $label ); ?></th>
-							<td>
-								<label>
-									<input type="checkbox"
-										name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[modules][<?php echo esc_attr( $slug ); ?>]"
-										value="1"
-										<?php checked( ! empty( $settings['modules'][ $slug ] ) ); ?>
-									/>
-									<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-								</label>
-								<?php if ( ! empty( $descs[ $slug ] ) ) : ?>
-									<p class="palec-module-desc"><?php echo esc_html( $descs[ $slug ] ); ?></p>
-								<?php endif; ?>
-							</td>
-						</tr>
-					<?php endforeach; ?>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'Přihlášení, hesla a média', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'Jemnější volby uvnitř modulů Ochrana přihlášení, Silná hesla a Média. Captcha a limit pokusů zůstávají aktivní i když vypnete jen 2FA. Application Passwords jsou oddělené od základní bezpečnosti.', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'E-mailová 2FA pro administrátory', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[enable_2fa]" value="1" <?php checked( ! empty( $settings['enable_2fa'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Po zadání správného hesla musí uživatel s právem „Spravovat nastavení“ (typicky Administrátor) ještě vyplnit 6místný kód z e-mailu. I když útočník heslo zná, bez přístupu k schránce se nepřihlásí. Vyžaduje funkční odchozí poštu na hostingu (viz Kontrola e-mailu a test níže). Začne platit až po ověření, že e-mail z webu opravdu dorazí.', 'palec-b-complex' ); ?>
-							</p>
-							<p><strong><?php echo esc_html( Palec_Mail_Verification::status_text() ); ?></strong></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Automatické aktualizace B-Complexu', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[auto_update]" value="1" <?php checked( ! empty( $settings['auto_update'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'WordPress sám nainstaluje novou verzi vydanou na GitHubu. Když volbu vypnete, aktualizujete ručně na stránce Pluginy.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Application Passwords (REST API)', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[allow_application_passwords]" value="1" <?php checked( ! empty( $settings['allow_application_passwords'] ) ); ?> />
-								<?php esc_html_e( 'Povolit', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Ve výchozím stavu vypnuto. Zapněte jen když potřebujete automatizovanou synchronizaci (externí XML → příspěvky, kontakty…) přes REST API a aplikační heslo. XML-RPC a veřejný výpis uživatelů zůstávají vypnuté v Základní bezpečnosti. Vytvořte vyhrazený účet s minimálními právy (ne master admin) a heslo vygenerujte v Uživatelé → Profil. Vyžaduje HTTPS. Lze vynutit konstantou PALEC_ALLOW_APPLICATION_PASSWORDS v wp-config.php.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Lightbox u obrázků', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[enable_lightbox]" value="1" <?php checked( ! empty( $settings['enable_lightbox'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Na stránkách s galerií nebo odkazy na JPG/PNG/WebP/GIF načte malý skript, který otevře obrázek přes celou obrazovku. Nezasahuje do editoru ani neinstaluje těžký galerijní plugin. Vypněte, pokud už téma nebo jiný plugin lightbox řeší (aby se neotevíraly dva překryvy).', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_login_max_attempts"><?php esc_html_e( 'Max. pokusů o přihlášení', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="number" min="1" class="small-text" id="palec_login_max_attempts"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_max_attempts]"
-								value="<?php echo esc_attr( (string) $settings['login_max_attempts'] ); ?>" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Kolikrát smí jedna IP adresa zadat špatné heslo (nebo captcha), než dojde k dočasnému zablokování. Nižší číslo = přísnější ochrana, ale při překlepech se běžný uživatel dřív „zamkne“. Doporučení pro produkci: 5.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_login_lockout_minutes"><?php esc_html_e( 'Doba lockoutu (minuty)', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="number" min="1" class="small-text" id="palec_login_lockout_minutes"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_lockout_minutes]"
-								value="<?php echo esc_attr( (string) $settings['login_lockout_minutes'] ); ?>" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Jak dlouho po překročení limitu daná IP nemůže zkoušet další přihlášení. Delší lockout víc brzdí útok, ale při sdílené firemní IP může na chvíli zablokovat i kolegy. Doporučení: 15 minut.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Přihlášení jen z ČR a SR', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_country_limit]" value="1" <?php checked( ! empty( $settings['login_country_limit'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Stránku wp-login.php uvidí jen návštěvníci z České republiky a Slovenska, ostatním se vrátí chyba 403. Týká se i obnovy hesla. Odhlášení, stránky chráněné heslem a přihlášení přes vlastní formulář (např. Můj účet ve WooCommerce) fungují odkudkoliv. Vypněte na webech, kde se přes wp-login.php přihlašují lidé ze zahraničí. Vyžaduje zapnutý modul Ochrana přihlášení. Nouzové vypnutí ve wp-config.php: define( \'PALEC_DISABLE_LOGIN_COUNTRY\', true );', 'palec-b-complex' ); ?>
-							</p>
-							<p><strong><?php echo esc_html( $this->login_country_status() ); ?></strong></p>
-							<p class="palec-field-desc">
-								<label for="palec_login_country_allowlist"><?php esc_html_e( 'Povolené IP adresy odjinud (jedna na řádek, lze i rozsah, např. 203.0.113.0/24):', 'palec-b-complex' ); ?></label>
-							</p>
-							<textarea class="large-text code" rows="3" style="max-width:640px" id="palec_login_country_allowlist"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_country_allowlist]"><?php echo esc_textarea( $settings['login_country_allowlist'] ); ?></textarea>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Zablokovat xmlrpc.php', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[block_xmlrpc]" value="1" <?php checked( ! empty( $settings['block_xmlrpc'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Na každý požadavek na xmlrpc.php odpoví chybou 403 a vypne příchozí pingbacky a trackbacky. Na webu propojeném přes Jetpack (i WooPayments) se neuplatní, protože ten soubor potřebuje. Vypněte, pokud web spravujete mobilní aplikací WordPress. Vyžaduje zapnutý modul Základní bezpečnost webu.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_login_logo_url"><?php esc_html_e( 'URL loga na přihlášení', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="url" class="regular-text" id="palec_login_logo_url"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_logo_url]"
-								value="<?php echo esc_attr( $settings['login_logo_url'] ); ?>"
-								placeholder="https://" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Absolutní URL obrázku (PNG/SVG/WebP), který nahradí výchozí logo WordPressu na stránce přihlášení. Prázdné pole = ponechá výchozí vzhled (styling B-Complex ale zůstane). Ideálně logo klienta nebo agentury — profesionálnější dojem a lehčí orientace, na kterém webu se právě přihlašujete.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_min_password_length"><?php esc_html_e( 'Min. délka hesla', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="number" min="8" class="small-text" id="palec_min_password_length"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[min_password_length]"
-								value="<?php echo esc_attr( (string) $settings['min_password_length'] ); ?>" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Platí při změně hesla u rolí Administrator, Editor a Klient (modul Silná hesla musí být zapnutý). Kromě délky se vyžadují velká i malá písmena, číslice a speciální znak. Neovlivní stávající hesla — pouze nově nastavovaná. Minimum v pluginu je 8; doporučení: 12+.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'Ochrana účtů, alerty a úklid', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'Klíčová agenturní nastavení: kdo je „nedotknutelný“ master, které pluginy nesmí klient vypnout, kam chodí bezpečnostní maily a zda se databáze čistí sama.', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><label for="palec_protected_users"><?php esc_html_e( 'Chráněné user ID', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="text" class="regular-text" id="palec_protected_users"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[protected_users]"
-								value="<?php echo esc_attr( $settings['protected_users'] ); ?>"
-								placeholder="1, 12" />
-							<p class="palec-field-desc">
-								<?php
-								printf(
-									/* translators: %d: current user ID */
-									esc_html__( 'Čísla uživatelských ID oddělená čárkou (např. 1, 12). Tyto účty ostatní administrátoři neuvidí v seznamu uživatelů a nemohou je upravit, smazat ani jim změnit heslo/roli. Zároveň po vyplnění tohoto pole uvidí stránku nastavení B-Complex jen tyto chráněné účty — klientský admin ji ztratí. Vaše aktuální ID: %d — pokud sem sebe nepřidáte a uložíte, můžete si zamknout přístup k tomuto nastavení.', 'palec-b-complex' ),
-									(int) get_current_user_id()
-								);
-								?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_locked_plugins"><?php esc_html_e( 'Zamčené pluginy', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<textarea class="large-text code" rows="4" id="palec_locked_plugins"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[locked_plugins]"
-								placeholder="advanced-custom-fields-pro/acf.php"><?php echo esc_textarea( $settings['locked_plugins'] ); ?></textarea>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Jeden plugin na řádek ve tvaru „složka/hlavní-soubor.php“ — stejný identifikátor, jaký WordPress ukazuje v seznamu pluginů (např. advanced-custom-fields-pro/acf.php). U těchto pluginů nechránění administrátoři neuvidí akci Deaktivovat. Nechrání před smazáním přes FTP; jde o pojistku proti nechtěnému kliknutí v administraci. Chráněné (master) účty Deaktivovat stále vidí.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_alert_email"><?php esc_html_e( 'E-mail pro alerty', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="email" class="regular-text" id="palec_alert_email"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[alert_email]"
-								value="<?php echo esc_attr( $settings['alert_email'] ); ?>"
-								placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Kam chodí bezpečnostní upozornění (nový admin, změna role, změna e-mailu účtu), hlášení o změně wp-config/.htaccess a testovací e-mail z Nástrojů. Pokud pole necháte prázdné, použije se adresa „E-mail pro administraci“ z Nastavení → Obecné. Doporučujeme schránku agentury, ne osobní e-mail klienta — ať alerty neuletí nepovšimnuté.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Automatický úklid DB (týdně)', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[db_cleanup_auto]" value="1" <?php checked( ! empty( $settings['db_cleanup_auto'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Jednou týdně (přes WP-Cron) smaže revize příspěvků, spam komentáře, obsah v koši a expirované transienty. Zmenšuje databázi a zrychluje zálohy. Pozor: smazané revize nejdou snadno vrátit — pokud klient často „vrací starší verze textu“, nechte vypnuto a spouštějte úklid jen ručně po domluvě. Modul Úklid databáze musí být zapnutý výše.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'Komentáře a obsah', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'Nahrazuje drobné utility pluginy (Disable Comments, Archive Title, Allow Numeric Slugs). Duplikace nemá další volby — stačí zapnutý modul výše.', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Globálně vypnout komentáře', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[disable_comments]" value="1" <?php checked( ! empty( $settings['disable_comments'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Zavře komentáře i trackbacky na celém webu, schová menu Komentáře a widget na nástěnce. Staré komentáře se přestanou zobrazovat, ale nesmažou se. Ve WooCommerce vypne i recenze produktů. Vhodné pro firemní / brochure weby bez diskuse. Pokud klient komentáře opravdu používá (blog s moderací), odškrtněte — nebo celý modul Komentáře vypněte.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Čisté názvy archivů', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[clean_archive_titles]" value="1" <?php checked( ! empty( $settings['clean_archive_titles'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Místo „Kategorie: Novinky“ zobrazí jen „Novinky“. Funguje u kategorií, štítků, autorů, dat a CPT archivů. Vyžaduje, aby šablona používala get_the_archive_title() (moderní témata ano).', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Povolit číselné slugy', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[allow_numeric_slugs]" value="1" <?php checked( ! empty( $settings['allow_numeric_slugs'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'WordPress jinak slug typu „2024“ přepisuje na „2024-2“, aby nekolidoval s archivy dat. Pokud potřebujete čistě číselné URL (např. výroční stránky), nechte zapnuto. Při konfliktu se stejným slugem u jiného příspěvku WP stále doplní příponu.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'E-mail odesílatel a Analytics', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'Lehké náhrady za WP Change Email Sender a jednoduché GA pluginy. Plné SMTP (FluentSMTP / WP Mail SMTP) dál nechte jako specializovaný plugin — B-Complex jen mění From a hlídá, že mail vůbec odchází.', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><label for="palec_mail_from_name"><?php esc_html_e( 'Jméno odesílatele (From name)', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="text" class="regular-text" id="palec_mail_from_name"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[mail_from_name]"
-								value="<?php echo esc_attr( $settings['mail_from_name'] ); ?>"
-								placeholder="<?php echo esc_attr( wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) ); ?>" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Text, který příjemce vidí jako jméno odesílatele u mailů z webu (kontaktní formuláře, 2FA, WordPress notifikace). Prázdné = výchozí chování WordPressu / SMTP pluginu.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_mail_from_email"><?php esc_html_e( 'E-mail odesílatele (From)', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="email" class="regular-text" id="palec_mail_from_email"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[mail_from_email]"
-								value="<?php echo esc_attr( $settings['mail_from_email'] ); ?>"
-								placeholder="noreply@example.cz" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Adresa v hlavičce From. Měla by být z domény webu (nebo domény povolené v SMTP), jinak maily padají do spamu. Vyžaduje zapnutý modul Kontrola odchozího e-mailu. Po změně vždy použijte „Odeslat testovací e-mail“.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_ga4_id"><?php esc_html_e( 'GA4 Measurement ID', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="text" class="regular-text" id="palec_ga4_id"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ga4_id]"
-								value="<?php echo esc_attr( $settings['ga4_id'] ); ?>"
-								placeholder="G-XXXXXXXXXX" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'ID z Google Analytics 4 (začíná na G-). Prázdné = žádný tracking kód. Cookie lištu / CMP (Complianz, CookieYes) tím nenahrazujete — právní souhlas řešte dál samostatně; toto jen vloží gtag.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'GA4: měřit i administrátory', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ga4_track_admins]" value="1" <?php checked( ! empty( $settings['ga4_track_admins'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Ve výchozím stavu se přihlášení uživatelé s právem manage_options do GA neposílají (nekazí statistiky při úpravách webu). Zapněte jen pokud to opravdu chcete.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'GA4: i mimo produkci', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ga4_on_non_production]" value="1" <?php checked( ! empty( $settings['ga4_on_non_production'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Na staging/dev se GA4 ve výchozím stavu nenačítá (podle WP_ENVIRONMENT_TYPE). Zapněte jen pro ladění měření na testu.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'Vzdálený dozor', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'E-maily chodí výhradně při problémech — žádné týdenní „vše v pořádku“. Adresa = „E-mail pro alerty“ výše. Okamžité alerty jsou throttled (stejný typ chyby se neposílá pořád dokola).', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Fatální PHP chyby', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_fatals]" value="1" <?php checked( ! empty( $settings['monitor_fatals'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Při E_ERROR / parse / compile chybě pošle mail se souborem, řádkem a URI. Zachytí pády pluginů po updatu dřív, než zavolá klient.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Chyby databáze', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_db_errors]" value="1" <?php checked( ! empty( $settings['monitor_db_errors'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Pokud WordPress na konci requestu hlásí wpdb->last_error, dostanete upozornění (nefunkční SQL, rozbitá tabulka, práva…).', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Souborový systém', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_filesystem]" value="1" <?php checked( ! empty( $settings['monitor_filesystem'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Kontroluje zapisovatelnost wp-content / uploads a čitelnost drop-inů (advanced-cache, object-cache).', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Zaseknutý .maintenance', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_maintenance]" value="1" <?php checked( ! empty( $settings['monitor_maintenance'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Každých 10 minut: pokud soubor .maintenance visí déle než limit níže, jde o typický nedokončený InfiniteWP/update — web je pro návštěvníky „v údržbě“ a vy byste se to jinak nedozvěděli.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_monitor_maintenance_minutes"><?php esc_html_e( 'Limit údržby (minuty)', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="number" min="3" class="small-text" id="palec_monitor_maintenance_minutes"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_maintenance_minutes]"
-								value="<?php echo esc_attr( (string) $settings['monitor_maintenance_minutes'] ); ?>" />
-							<p class="palec-field-desc"><?php esc_html_e( 'Po kolika minutách existence .maintenance poslat alert. Doporučení: 10. Minimum 3.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Chyby aktualizací', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_updates]" value="1" <?php checked( ! empty( $settings['monitor_updates'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Hlásí WP_Error z upgraderu a selhání automatických aktualizací. Po úspěšném updatu navíc naplánuje brzkou kontrolu .maintenance.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Neočekávaně vypnuté pluginy', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_plugin_drops]" value="1" <?php checked( ! empty( $settings['monitor_plugin_drops'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Když plugin zmizí z active_plugins bez běžné deaktivace v adminu (pád, recovery mode, rozbitý update), přijde mail. Ruční Deaktivovat alert nespustí.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Kontrola WP Rocket', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_wp_rocket]" value="1" <?php checked( ! empty( $settings['monitor_wp_rocket'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Jen pokud je WP Rocket aktivní: chybějící WP_CACHE, advanced-cache.php nebo nezapisovatelná konfigurace.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Týdenní Site Health (jen problémy)', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_weekly_health]" value="1" <?php checked( ! empty( $settings['monitor_weekly_health'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Jednou týdně spustí vybrané Site Health testy (PHP, SQL, HTTPS, cron, pluginy/šablony…). Mail odejde jen při critical/recommended, nebo když dozorce najde .maintenance / recent fatal / rozbitý Rocket / force-deactivated pluginy. Když je vše OK, mlčí.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'PageSpeed / Core Web Vitals', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'Napojení na Google Search Console pro 60 webů by vyžadovalo OAuth u každé property — pro agenturu nepraktické. Místo toho používáme PageSpeed Insights API (stejná rodina Google dat): field CWV (včetně LCP SLOW jako v GSC) + Lighthouse audity (kontrast, obrázky). Jeden API klíč pro všechny weby. E-mail jen při problémech.', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Zapnout týdenní PageSpeed kontrolu', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_enabled]" value="1" <?php checked( ! empty( $settings['psi_enabled'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Modul PageSpeed musí být zapnutý výše. Kontrola běží jen na production (pokud níže nepovolíte jinak).', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_psi_api_key"><?php esc_html_e( 'Google API klíč (PageSpeed Insights API)', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="text" class="regular-text" id="palec_psi_api_key" autocomplete="off"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_api_key]"
-								value="<?php echo esc_attr( $settings['psi_api_key'] ); ?>" />
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'V Google Cloud Console vytvořte projekt → povolte „PageSpeed Insights API“ → vytvořte API klíč. Stejný klíč můžete sdílet napříč weby. Alternativa: define( \'PALEC_PSI_API_KEY\', \'...\' ); ve wp-config (má přednost).', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_psi_strategy"><?php esc_html_e( 'Strategie', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<select id="palec_psi_strategy" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_strategy]">
-								<option value="mobile" <?php selected( $settings['psi_strategy'], 'mobile' ); ?>><?php esc_html_e( 'Mobile (doporučeno)', 'palec-b-complex' ); ?></option>
-								<option value="desktop" <?php selected( $settings['psi_strategy'], 'desktop' ); ?>><?php esc_html_e( 'Desktop', 'palec-b-complex' ); ?></option>
-							</select>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_psi_min_performance"><?php esc_html_e( 'Min. Performance skóre (0–100)', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="number" min="1" max="100" class="small-text" id="palec_psi_min_performance"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_min_performance]"
-								value="<?php echo esc_attr( (string) $settings['psi_min_performance'] ); ?>" />
-							<p class="palec-field-desc"><?php esc_html_e( 'Pod tímto Lighthouse skóre přijde alert. Sledujeme také LCP/CLS, color-contrast a image audity (optimized/modern/responsive/offscreen).', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_psi_extra_urls"><?php esc_html_e( 'Další URL ke kontrole', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<textarea class="large-text code" rows="3" id="palec_psi_extra_urls"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_extra_urls]"
-								placeholder="https://example.cz/kontakt/"><?php echo esc_textarea( $settings['psi_extra_urls'] ); ?></textarea>
-							<p class="palec-field-desc"><?php esc_html_e( 'Homepage se kontroluje vždy. Sem případně klíčové šablony (1 URL na řádek). Pozor na kvóty API — u desítek webů stačí homepage.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'PageSpeed i mimo produkci', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_on_non_production]" value="1" <?php checked( ! empty( $settings['psi_on_non_production'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
-						</td>
-					</tr>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'AI crawlery, Schema a SEO inventura', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'GSC neumí spolehlivě přes API říct „kolik URL je indexováno“ bez OAuth u každé property a URL Inspection kvót. Proto lokálně hlídáme obsah vs. sitemap. Indexace „poor / needs improvement / canonical“ zůstává v Search Console UI (nebo budoucí service-account napojení).', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'AI crawlery', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="radio" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ai_crawlers_mode]" value="allow" <?php checked( $settings['ai_crawlers_mode'], 'allow' ); ?> /> <?php esc_html_e( 'Povolit (výchozí — nepřidávat pravidla)', 'palec-b-complex' ); ?></label><br />
-							<label><input type="radio" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ai_crawlers_mode]" value="block" <?php checked( $settings['ai_crawlers_mode'], 'block' ); ?> /> <?php esc_html_e( 'Blokovat (GPTBot, ClaudeBot, Google-Extended, Bytespider…)', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Zapisuje se do virtuálního robots.txt WordPressu. Googlebot (běžné vyhledávání) se neblokuje. Google-Extended = trénování Gemini z obsahu webu.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_schema_org_name"><?php esc_html_e( 'Schema: název organizace', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="text" class="regular-text" id="palec_schema_org_name"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_org_name]"
-								value="<?php echo esc_attr( $settings['schema_org_name'] ); ?>"
-								placeholder="<?php echo esc_attr( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ); ?>" />
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_schema_org_type"><?php esc_html_e( 'Schema: typ organizace', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<select id="palec_schema_org_type" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_org_type]">
-								<option value="Organization" <?php selected( $settings['schema_org_type'], 'Organization' ); ?>>Organization</option>
-								<option value="LocalBusiness" <?php selected( $settings['schema_org_type'], 'LocalBusiness' ); ?>>LocalBusiness</option>
-							</select>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_schema_org_logo"><?php esc_html_e( 'Schema: URL loga', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="url" class="regular-text" id="palec_schema_org_logo"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_org_logo]"
-								value="<?php echo esc_attr( $settings['schema_org_logo'] ); ?>" placeholder="https://" />
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Schema: SearchAction na webu', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_website_search]" value="1" <?php checked( ! empty( $settings['schema_website_search'] ) ); ?> /> <?php esc_html_e( 'Zapnuto (WebSite potentialAction)', 'palec-b-complex' ); ?></label>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Schema i vedle Rank Math / Yoast', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_force_with_seo]" value="1" <?php checked( ! empty( $settings['schema_force_with_seo'] ) ); ?> /> <?php esc_html_e( 'Vynutit (nedoporučeno — riziko duplicitního JSON-LD)', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Na webech s Rank Math (u vás časté) nechte vypnuté — schema řeší SEO plugin. Metabox B-Complex Schema je u příspěvku/stránky (typ + FAQ).', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Skrýt admin hlášky ostatním', 'palec-b-complex' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[hide_admin_notices]" value="1" <?php checked( ! empty( $settings['hide_admin_notices'] ) ); ?> />
-								<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
-							</label>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Vypne nags a marketingové hlášky pluginů/šablon pro uživatele, kteří nejsou v „Chráněné user ID“. Master účty (vy) je dál vidí — ať víte o aktualizacích a chybách. Dokud chráněná ID nevyplníte, skryje se to jen ne-administrátorům (Editor, Klient…). Po vyplnění master ID už klientský Administrátor ty vyskakovací nabídky neuvidí. Modul „Skrýt admin hlášky…“ musí být zapnutý v seznamu modulů.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'SEO inventura (obsah vs sitemap)', 'palec-b-complex' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[seo_inventory_enabled]" value="1" <?php checked( ! empty( $settings['seo_inventory_enabled'] ) ); ?> /> <?php esc_html_e( 'Týdenní kontrola zapnuta', 'palec-b-complex' ); ?></label>
-							<p class="palec-field-desc"><?php esc_html_e( 'Mail jen při problému: sitemap nejde načíst, 0 URL při desítkách publikovaných položek, nebo sitemap má výrazně méně URL než publikovaný obsah (výchozí práh 35 %).', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_seo_inv_min"><?php esc_html_e( 'Inventura: min. publikovaných pro alert', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="number" min="1" class="small-text" id="palec_seo_inv_min"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[seo_inventory_min_published]"
-								value="<?php echo esc_attr( (string) $settings['seo_inventory_min_published'] ); ?>" />
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="palec_seo_inv_ratio"><?php esc_html_e( 'Inventura: min. poměr sitemap/obsah', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<input type="number" min="0.1" max="0.95" step="0.05" class="small-text" id="palec_seo_inv_ratio"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[seo_inventory_min_ratio]"
-								value="<?php echo esc_attr( (string) $settings['seo_inventory_min_ratio'] ); ?>" />
-							<p class="palec-field-desc"><?php esc_html_e( 'Např. 0.35 = alert, když sitemap URL &lt; 35 % publikovaných položek. Sitemap často obsahuje i taxonomie, proto poměr není 100 %.', 'palec-b-complex' ); ?></p>
-						</td>
-					</tr>
-				</table>
-
-				<h2 class="title"><?php esc_html_e( 'Vlastní Admin CSS', 'palec-b-complex' ); ?></h2>
-				<p class="palec-section-lead">
-					<?php esc_html_e( 'Nahrazuje jednoduché Admin CSS MU / drobný white-label. CSS se vloží do administrace a na přihlašovací obrazovku — ne na veřejný web.', 'palec-b-complex' ); ?>
-				</p>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><label for="palec_admin_css"><?php esc_html_e( 'CSS kód', 'palec-b-complex' ); ?></label></th>
-						<td>
-							<textarea class="large-text code" rows="8" id="palec_admin_css"
-								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[admin_css]"
-								placeholder="#wpadminbar { background: #1e293b; }"><?php echo esc_textarea( $settings['admin_css'] ); ?></textarea>
-							<p class="palec-field-desc">
-								<?php esc_html_e( 'Čisté CSS (bez HTML tagů a bez JavaScriptu). Hodí se na skrytí konkrétních menu položek, barvu admin baru nebo drobné brandování. Modul „Vlastní CSS v administraci“ musí být zapnutý. HTML se při uložení odstraní.', 'palec-b-complex' ); ?>
-							</p>
-						</td>
-					</tr>
-				</table>
-
-				<?php submit_button( __( 'Uložit nastavení', 'palec-b-complex' ) ); ?>
+			<?php // One form for all tabs: saving treats a missing field as switched off. ?>
+			<form method="post" action="options.php" id="palec-form">
+				<?php
+				settings_fields( 'palec_b_complex_group' );
+				foreach ( self::tab_modules() as $tab => $slugs ) {
+					printf( '<div class="palec-panel" id="karta-%s">', esc_attr( $tab ) );
+					$this->render_modules( $slugs, $settings );
+					$this->{'render_tab_' . $tab}( $settings );
+					echo '</div>';
+				}
+				?>
+				<div class="palec-save"><?php submit_button( __( 'Uložit nastavení', 'palec-b-complex' ), 'primary', 'submit', false ); ?></div>
 			</form>
 
-			<hr />
+			<div class="palec-panel" id="karta-tools">
 
 			<h2><?php esc_html_e( 'Nástroje', 'palec-b-complex' ); ?></h2>
 			<p class="palec-section-lead">
@@ -862,6 +303,21 @@ class Palec_Admin {
 				</div>
 			</div>
 
+			<h2><?php esc_html_e( 'Nápověda', 'palec-b-complex' ); ?></h2>
+			<div class="palec-admin-intro">
+				<p>
+					<?php esc_html_e( 'Tento plugin sjednocuje bezpečnost, odlehčení a „blbuvzdornost“ napříč klientskými weby. Jednotlivé funkce zapnete nebo vypnete na kartách — vypínejte jen to, co konkrétnímu webu opravdu překáží (např. konflikt s jiným řešením).', 'palec-b-complex' ); ?>
+				</p>
+				<p>
+					<?php esc_html_e( 'Po prvním spuštění doporučujeme: 1) uložit své user ID do „Chráněné user ID“, 2) na této kartě ověřit poštu kódem z e-mailu (tím se zapne 2FA), 3) klientům přiřadit roli „Klient“ místo plného Administrátora. Konstanty v wp-config.php (pokud je použijete) mají vždy přednost před touto stránkou.', 'palec-b-complex' ); ?>
+				</p>
+				<p>
+					<strong><?php esc_html_e( 'Aktualizace z GitHubu:', 'palec-b-complex' ); ?></strong>
+					<?php esc_html_e( 'nové verze uvidíte na stránce Pluginy i v InfiniteWP. Plugin musí zůstat v wp-content/plugins/ (ne mu-plugins).', 'palec-b-complex' ); ?>
+					<a href="#palec-update"><?php esc_html_e( 'Stav a ruční kontrola', 'palec-b-complex' ); ?></a>
+				</p>
+			</div>
+
 			<div class="palec-admin-intro">
 				<p>
 					<strong><?php esc_html_e( 'Tip k roli Klient:', 'palec-b-complex' ); ?></strong>
@@ -872,7 +328,692 @@ class Palec_Admin {
 					<?php esc_html_e( 'Na testovacím webu nastavte v wp-config.php řádek define( \'WP_ENVIRONMENT_TYPE\', \'staging\' ); — B-Complex pak zobrazí oranžový banner a zabrání indexaci ve vyhledávačích.', 'palec-b-complex' ); ?>
 				</p>
 			</div>
+			</div>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Tabs of the settings page.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function tabs() {
+		return array(
+			'security'    => __( 'Zabezpečení', 'palec-b-complex' ),
+			'admin'       => __( 'Administrace', 'palec-b-complex' ),
+			'content'     => __( 'Obsah a média', 'palec-b-complex' ),
+			'seo'         => __( 'SEO a měření', 'palec-b-complex' ),
+			'performance' => __( 'Výkon a úklid', 'palec-b-complex' ),
+			'monitor'     => __( 'Dozor a e-mail', 'palec-b-complex' ),
+			'tools'       => __( 'Nástroje a nápověda', 'palec-b-complex' ),
+		);
+	}
+
+	/**
+	 * Which modules are switched on which tab.
+	 *
+	 * @return array<string,string[]>
+	 */
+	private static function tab_modules() {
+		$map = array(
+			'security'    => array( 'security', 'login_protection', 'passwords', 'user_guard', 'alerts', 'file_monitor', 'headers' ),
+			'admin'       => array( 'agency', 'client_role', 'login_as_user', 'admin_notices', 'admin_css', 'acf', 'environment' ),
+			'content'     => array( 'snippets', 'duplicate', 'media', 'typography', 'comments', 'content_tweaks' ),
+			'seo'         => array( 'analytics', 'ai_crawlers', 'seo_inventory', 'schema' ),
+			'performance' => array( 'performance', 'hardening', 'db_cleanup', 'pagespeed' ),
+			'monitor'     => array( 'remote_monitor', 'mail_health' ),
+		);
+
+		// A module missing on the page would be switched off by the next save.
+		$missing      = array_diff( array_keys( Palec_Settings::module_labels() ), array_merge( ...array_values( $map ) ) );
+		$map['admin'] = array_merge( $map['admin'], array_values( $missing ) );
+
+		return $map;
+	}
+
+	/**
+	 * Tab bar shared by the settings and the snippets page.
+	 *
+	 * @param string $current Current tab.
+	 */
+	public static function render_nav( $current ) {
+		$on_settings = 'snippets' !== $current;
+		$base        = $on_settings ? '' : admin_url( 'options-general.php?page=' . self::PAGE_SLUG );
+
+		echo '<nav class="nav-tab-wrapper" id="palec-tabs" aria-label="' . esc_attr__( 'Části nastavení B-Complex', 'palec-b-complex' ) . '">';
+		foreach ( self::tabs() as $tab => $label ) {
+			if ( 'tools' === $tab && class_exists( 'Palec_Snippets_Admin' ) && Palec_Snippets_Admin::can_manage() ) {
+				printf(
+					'<a class="nav-tab%s" href="%s">%s</a>',
+					$on_settings ? '' : ' nav-tab-active',
+					esc_url( admin_url( 'options-general.php?page=' . Palec_Snippets::PAGE_SLUG ) ),
+					esc_html__( 'Vlastní kódy', 'palec-b-complex' )
+				);
+			}
+			printf(
+				'<a class="nav-tab%s" href="%s" data-tab="%s">%s</a>',
+				$tab === $current ? ' nav-tab-active' : '',
+				esc_url( $base . '#karta-' . $tab ),
+				esc_attr( $tab ),
+				esc_html( $label )
+			);
+		}
+		echo '</nav>';
+	}
+
+	/**
+	 * Module switches of one tab.
+	 *
+	 * @param string[] $slugs    Module slugs.
+	 * @param array    $settings Settings.
+	 */
+	private function render_modules( array $slugs, array $settings ) {
+		$labels = Palec_Settings::module_labels();
+		$descs  = Palec_Settings::module_descriptions();
+		?>
+		<h2 class="title"><?php esc_html_e( 'Moduly', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<?php foreach ( $slugs as $slug ) : ?>
+				<tr>
+					<th scope="row"><?php echo esc_html( $labels[ $slug ] ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox"
+								name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[modules][<?php echo esc_attr( $slug ); ?>]"
+								value="1"
+								<?php checked( ! empty( $settings['modules'][ $slug ] ) ); ?>
+							/>
+							<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+						</label>
+						<?php if ( ! empty( $descs[ $slug ] ) ) : ?>
+							<p class="palec-module-desc"><?php echo esc_html( $descs[ $slug ] ); ?></p>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Settings of the "security" tab.
+	 *
+	 * @param array $settings Settings.
+	 */
+	private function render_tab_security( array $settings ) {
+		?>
+		<h2 class="title"><?php esc_html_e( 'Přihlášení', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'E-mailová 2FA pro administrátory', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[enable_2fa]" value="1" <?php checked( ! empty( $settings['enable_2fa'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Po zadání správného hesla musí uživatel s právem „Spravovat nastavení“ (typicky Administrátor) ještě vyplnit 6místný kód z e-mailu. I když útočník heslo zná, bez přístupu k schránce se nepřihlásí. Vyžaduje funkční odchozí poštu na hostingu (test najdete na kartě Nástroje a nápověda). Začne platit až po ověření, že e-mail z webu opravdu dorazí.', 'palec-b-complex' ); ?>
+					</p>
+					<p><strong><?php echo esc_html( Palec_Mail_Verification::status_text() ); ?></strong></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Přihlášení jen z ČR a SR', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_country_limit]" value="1" <?php checked( ! empty( $settings['login_country_limit'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Stránku wp-login.php uvidí jen návštěvníci z České republiky a Slovenska, ostatním se vrátí chyba 403. Týká se i obnovy hesla. Odhlášení, stránky chráněné heslem a přihlášení přes vlastní formulář (např. Můj účet ve WooCommerce) fungují odkudkoliv. Vypněte na webech, kde se přes wp-login.php přihlašují lidé ze zahraničí. Vyžaduje zapnutý modul Ochrana přihlášení. Nouzové vypnutí ve wp-config.php: define( \'PALEC_DISABLE_LOGIN_COUNTRY\', true );', 'palec-b-complex' ); ?>
+					</p>
+					<p><strong><?php echo esc_html( $this->login_country_status() ); ?></strong></p>
+					<p class="palec-field-desc">
+						<label for="palec_login_country_allowlist"><?php esc_html_e( 'Povolené IP adresy odjinud (jedna na řádek, lze i rozsah, např. 203.0.113.0/24):', 'palec-b-complex' ); ?></label>
+					</p>
+					<textarea class="large-text code" rows="3" style="max-width:640px" id="palec_login_country_allowlist"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_country_allowlist]"><?php echo esc_textarea( $settings['login_country_allowlist'] ); ?></textarea>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_login_max_attempts"><?php esc_html_e( 'Max. pokusů o přihlášení', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" min="1" class="small-text" id="palec_login_max_attempts"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_max_attempts]"
+						value="<?php echo esc_attr( (string) $settings['login_max_attempts'] ); ?>" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Kolikrát smí jedna IP adresa zadat špatné heslo (nebo captcha), než dojde k dočasnému zablokování. Nižší číslo = přísnější ochrana, ale při překlepech se běžný uživatel dřív „zamkne“. Doporučení pro produkci: 5.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_login_lockout_minutes"><?php esc_html_e( 'Doba lockoutu (minuty)', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" min="1" class="small-text" id="palec_login_lockout_minutes"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_lockout_minutes]"
+						value="<?php echo esc_attr( (string) $settings['login_lockout_minutes'] ); ?>" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Jak dlouho po překročení limitu daná IP nemůže zkoušet další přihlášení. Delší lockout víc brzdí útok, ale při sdílené firemní IP může na chvíli zablokovat i kolegy. Doporučení: 15 minut.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_min_password_length"><?php esc_html_e( 'Min. délka hesla', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" min="8" class="small-text" id="palec_min_password_length"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[min_password_length]"
+						value="<?php echo esc_attr( (string) $settings['min_password_length'] ); ?>" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Platí při změně hesla u rolí Administrator, Editor a Klient (modul Silná hesla musí být zapnutý). Kromě délky se vyžadují velká i malá písmena, číslice a speciální znak. Neovlivní stávající hesla — pouze nově nastavovaná. Minimum v pluginu je 8; doporučení: 12+.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+		<h2 class="title"><?php esc_html_e( 'Účty a vzdálený přístup', 'palec-b-complex' ); ?></h2>
+		<p class="palec-section-lead"><?php esc_html_e( 'Kdo je „nedotknutelný“ master, které pluginy nesmí klient vypnout a co smí přistupovat k webu zvenku.', 'palec-b-complex' ); ?></p>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="palec_protected_users"><?php esc_html_e( 'Chráněné user ID', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_protected_users"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[protected_users]"
+						value="<?php echo esc_attr( $settings['protected_users'] ); ?>"
+						placeholder="1, 12" />
+					<p class="palec-field-desc">
+						<?php
+						printf(
+							/* translators: %d: current user ID */
+							esc_html__( 'Čísla uživatelských ID oddělená čárkou (např. 1, 12). Tyto účty ostatní administrátoři neuvidí v seznamu uživatelů a nemohou je upravit, smazat ani jim změnit heslo/roli. Zároveň po vyplnění tohoto pole uvidí stránku nastavení B-Complex jen tyto chráněné účty — klientský admin ji ztratí. Vaše aktuální ID: %d — pokud sem sebe nepřidáte a uložíte, můžete si zamknout přístup k tomuto nastavení.', 'palec-b-complex' ),
+							(int) get_current_user_id()
+						);
+						?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_locked_plugins"><?php esc_html_e( 'Zamčené pluginy', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<textarea class="large-text code" rows="4" id="palec_locked_plugins"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[locked_plugins]"
+						placeholder="advanced-custom-fields-pro/acf.php"><?php echo esc_textarea( $settings['locked_plugins'] ); ?></textarea>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Jeden plugin na řádek ve tvaru „složka/hlavní-soubor.php“ — stejný identifikátor, jaký WordPress ukazuje v seznamu pluginů (např. advanced-custom-fields-pro/acf.php). U těchto pluginů nechránění administrátoři neuvidí akci Deaktivovat. Nechrání před smazáním přes FTP; jde o pojistku proti nechtěnému kliknutí v administraci. Chráněné (master) účty Deaktivovat stále vidí.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Application Passwords (REST API)', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[allow_application_passwords]" value="1" <?php checked( ! empty( $settings['allow_application_passwords'] ) ); ?> />
+						<?php esc_html_e( 'Povolit', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Ve výchozím stavu vypnuto. Zapněte jen když potřebujete automatizovanou synchronizaci (externí XML → příspěvky, kontakty…) přes REST API a aplikační heslo. XML-RPC a veřejný výpis uživatelů zůstávají vypnuté v Základní bezpečnosti. Vytvořte vyhrazený účet s minimálními právy (ne master admin) a heslo vygenerujte v Uživatelé → Profil. Vyžaduje HTTPS. Lze vynutit konstantou PALEC_ALLOW_APPLICATION_PASSWORDS v wp-config.php.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Zablokovat xmlrpc.php', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[block_xmlrpc]" value="1" <?php checked( ! empty( $settings['block_xmlrpc'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Na každý požadavek na xmlrpc.php odpoví chybou 403 a vypne příchozí pingbacky a trackbacky. Na webu propojeném přes Jetpack (i WooPayments) se neuplatní, protože ten soubor potřebuje. Vypněte, pokud web spravujete mobilní aplikací WordPress. Vyžaduje zapnutý modul Základní bezpečnost webu.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Settings of the "admin" tab.
+	 *
+	 * @param array $settings Settings.
+	 */
+	private function render_tab_admin( array $settings ) {
+		?>
+		<h2 class="title"><?php esc_html_e( 'Vzhled a hlášky', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="palec_login_logo_url"><?php esc_html_e( 'URL loga na přihlášení', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="url" class="regular-text" id="palec_login_logo_url"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[login_logo_url]"
+						value="<?php echo esc_attr( $settings['login_logo_url'] ); ?>"
+						placeholder="https://" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Absolutní URL obrázku (PNG/SVG/WebP), který nahradí výchozí logo WordPressu na stránce přihlášení. Prázdné pole = ponechá výchozí vzhled (styling B-Complex ale zůstane). Ideálně logo klienta nebo agentury — profesionálnější dojem a lehčí orientace, na kterém webu se právě přihlašujete.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Skrýt admin hlášky ostatním', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[hide_admin_notices]" value="1" <?php checked( ! empty( $settings['hide_admin_notices'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Vypne nags a marketingové hlášky pluginů/šablon pro uživatele, kteří nejsou v „Chráněné user ID“. Master účty (vy) je dál vidí — ať víte o aktualizacích a chybách. Dokud chráněná ID nevyplníte, skryje se to jen ne-administrátorům (Editor, Klient…). Po vyplnění master ID už klientský Administrátor ty vyskakovací nabídky neuvidí. Modul „Skrýt admin hlášky…“ musí být zapnutý (výše na této kartě).', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_admin_css"><?php esc_html_e( 'CSS kód', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<textarea class="large-text code" rows="8" id="palec_admin_css"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[admin_css]"
+						placeholder="#wpadminbar { background: #1e293b; }"><?php echo esc_textarea( $settings['admin_css'] ); ?></textarea>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Čisté CSS (bez HTML tagů a bez JavaScriptu). Hodí se na skrytí konkrétních menu položek, barvu admin baru nebo drobné brandování. Modul „Vlastní CSS v administraci“ musí být zapnutý. HTML se při uložení odstraní.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Settings of the "content" tab.
+	 *
+	 * @param array $settings Settings.
+	 */
+	private function render_tab_content( array $settings ) {
+		?>
+		<h2 class="title"><?php esc_html_e( 'Obrázky, komentáře a adresy', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Lightbox u obrázků', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[enable_lightbox]" value="1" <?php checked( ! empty( $settings['enable_lightbox'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Na stránkách s galerií nebo odkazy na JPG/PNG/WebP/GIF načte malý skript, který otevře obrázek přes celou obrazovku. Nezasahuje do editoru ani neinstaluje těžký galerijní plugin. Vypněte, pokud už téma nebo jiný plugin lightbox řeší (aby se neotevíraly dva překryvy).', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Globálně vypnout komentáře', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[disable_comments]" value="1" <?php checked( ! empty( $settings['disable_comments'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Zavře komentáře i trackbacky na celém webu, schová menu Komentáře a widget na nástěnce. Staré komentáře se přestanou zobrazovat, ale nesmažou se. Ve WooCommerce vypne i recenze produktů. Vhodné pro firemní / brochure weby bez diskuse. Pokud klient komentáře opravdu používá (blog s moderací), odškrtněte — nebo celý modul Komentáře vypněte.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Čisté názvy archivů', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[clean_archive_titles]" value="1" <?php checked( ! empty( $settings['clean_archive_titles'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Místo „Kategorie: Novinky“ zobrazí jen „Novinky“. Funguje u kategorií, štítků, autorů, dat a CPT archivů. Vyžaduje, aby šablona používala get_the_archive_title() (moderní témata ano).', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Povolit číselné slugy', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[allow_numeric_slugs]" value="1" <?php checked( ! empty( $settings['allow_numeric_slugs'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'WordPress jinak slug typu „2024“ přepisuje na „2024-2“, aby nekolidoval s archivy dat. Pokud potřebujete čistě číselné URL (např. výroční stránky), nechte zapnuto. Při konfliktu se stejným slugem u jiného příspěvku WP stále doplní příponu.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Settings of the "seo" tab.
+	 *
+	 * @param array $settings Settings.
+	 */
+	private function render_tab_seo( array $settings ) {
+		?>
+		<h2 class="title"><?php esc_html_e( 'Google Analytics', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="palec_ga4_id"><?php esc_html_e( 'GA4 Measurement ID', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_ga4_id"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ga4_id]"
+						value="<?php echo esc_attr( $settings['ga4_id'] ); ?>"
+						placeholder="G-XXXXXXXXXX" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'ID z Google Analytics 4 (začíná na G-). Prázdné = žádný tracking kód. Cookie lištu / CMP (Complianz, CookieYes) tím nenahrazujete — právní souhlas řešte dál samostatně; toto jen vloží gtag.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'GA4: měřit i administrátory', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ga4_track_admins]" value="1" <?php checked( ! empty( $settings['ga4_track_admins'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Ve výchozím stavu se přihlášení uživatelé s právem manage_options do GA neposílají (nekazí statistiky při úpravách webu). Zapněte jen pokud to opravdu chcete.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'GA4: i mimo produkci', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ga4_on_non_production]" value="1" <?php checked( ! empty( $settings['ga4_on_non_production'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Na staging/dev se GA4 ve výchozím stavu nenačítá (podle WP_ENVIRONMENT_TYPE). Zapněte jen pro ladění měření na testu.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+		<h2 class="title"><?php esc_html_e( 'Vyhledávače a AI', 'palec-b-complex' ); ?></h2>
+		<p class="palec-section-lead"><?php esc_html_e( 'Počet zaindexovaných adres Google přes API spolehlivě nesděluje, proto se porovnává obsah webu se sitemapou.', 'palec-b-complex' ); ?></p>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'AI crawlery', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="radio" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ai_crawlers_mode]" value="allow" <?php checked( $settings['ai_crawlers_mode'], 'allow' ); ?> /> <?php esc_html_e( 'Povolit (výchozí — nepřidávat pravidla)', 'palec-b-complex' ); ?></label><br />
+					<label><input type="radio" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[ai_crawlers_mode]" value="block" <?php checked( $settings['ai_crawlers_mode'], 'block' ); ?> /> <?php esc_html_e( 'Blokovat (GPTBot, ClaudeBot, Google-Extended, Bytespider…)', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Zapisuje se do virtuálního robots.txt WordPressu. Googlebot (běžné vyhledávání) se neblokuje. Google-Extended = trénování Gemini z obsahu webu.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'SEO inventura (obsah vs sitemap)', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[seo_inventory_enabled]" value="1" <?php checked( ! empty( $settings['seo_inventory_enabled'] ) ); ?> /> <?php esc_html_e( 'Týdenní kontrola zapnuta', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Mail jen při problému: sitemap nejde načíst, 0 URL při desítkách publikovaných položek, nebo sitemap má výrazně méně URL než publikovaný obsah (výchozí práh 35 %).', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_seo_inv_min"><?php esc_html_e( 'Inventura: min. publikovaných pro alert', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" min="1" class="small-text" id="palec_seo_inv_min"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[seo_inventory_min_published]"
+						value="<?php echo esc_attr( (string) $settings['seo_inventory_min_published'] ); ?>" />
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_seo_inv_ratio"><?php esc_html_e( 'Inventura: min. poměr sitemap/obsah', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" min="0.1" max="0.95" step="0.05" class="small-text" id="palec_seo_inv_ratio"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[seo_inventory_min_ratio]"
+						value="<?php echo esc_attr( (string) $settings['seo_inventory_min_ratio'] ); ?>" />
+					<p class="palec-field-desc"><?php esc_html_e( 'Např. 0.35 = alert, když sitemap URL &lt; 35 % publikovaných položek. Sitemap často obsahuje i taxonomie, proto poměr není 100 %.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+		</table>
+		<h2 class="title"><?php esc_html_e( 'Schema.org', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="palec_schema_org_name"><?php esc_html_e( 'Schema: název organizace', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_schema_org_name"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_org_name]"
+						value="<?php echo esc_attr( $settings['schema_org_name'] ); ?>"
+						placeholder="<?php echo esc_attr( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ); ?>" />
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_schema_org_type"><?php esc_html_e( 'Schema: typ organizace', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<select id="palec_schema_org_type" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_org_type]">
+						<option value="Organization" <?php selected( $settings['schema_org_type'], 'Organization' ); ?>>Organization</option>
+						<option value="LocalBusiness" <?php selected( $settings['schema_org_type'], 'LocalBusiness' ); ?>>LocalBusiness</option>
+					</select>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_schema_org_logo"><?php esc_html_e( 'Schema: URL loga', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="url" class="regular-text" id="palec_schema_org_logo"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_org_logo]"
+						value="<?php echo esc_attr( $settings['schema_org_logo'] ); ?>" placeholder="https://" />
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Schema: SearchAction na webu', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_website_search]" value="1" <?php checked( ! empty( $settings['schema_website_search'] ) ); ?> /> <?php esc_html_e( 'Zapnuto (WebSite potentialAction)', 'palec-b-complex' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Schema i vedle Rank Math / Yoast', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[schema_force_with_seo]" value="1" <?php checked( ! empty( $settings['schema_force_with_seo'] ) ); ?> /> <?php esc_html_e( 'Vynutit (nedoporučeno — riziko duplicitního JSON-LD)', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Na webech s Rank Math (u vás časté) nechte vypnuté — schema řeší SEO plugin. Metabox B-Complex Schema je u příspěvku/stránky (typ + FAQ).', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Settings of the "performance" tab.
+	 *
+	 * @param array $settings Settings.
+	 */
+	private function render_tab_performance( array $settings ) {
+		?>
+		<h2 class="title"><?php esc_html_e( 'Databáze', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Automatický úklid DB (týdně)', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[db_cleanup_auto]" value="1" <?php checked( ! empty( $settings['db_cleanup_auto'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Jednou týdně (přes WP-Cron) smaže revize příspěvků, spam komentáře, obsah v koši a expirované transienty. Zmenšuje databázi a zrychluje zálohy. Pozor: smazané revize nejdou snadno vrátit — pokud klient často „vrací starší verze textu“, nechte vypnuto a spouštějte úklid jen ručně po domluvě. Modul Úklid databáze musí být zapnutý výše.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+		<h2 class="title"><?php esc_html_e( 'PageSpeed / Core Web Vitals', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Zapnout týdenní PageSpeed kontrolu', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_enabled]" value="1" <?php checked( ! empty( $settings['psi_enabled'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Modul PageSpeed musí být zapnutý výše. Kontrola běží jen na production (pokud níže nepovolíte jinak).', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_psi_api_key"><?php esc_html_e( 'Google API klíč (PageSpeed Insights API)', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_psi_api_key" autocomplete="off"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_api_key]"
+						value="<?php echo esc_attr( $settings['psi_api_key'] ); ?>" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'V Google Cloud Console vytvořte projekt → povolte „PageSpeed Insights API“ → vytvořte API klíč. Stejný klíč můžete sdílet napříč weby. Alternativa: define( \'PALEC_PSI_API_KEY\', \'...\' ); ve wp-config (má přednost).', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_psi_strategy"><?php esc_html_e( 'Strategie', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<select id="palec_psi_strategy" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_strategy]">
+						<option value="mobile" <?php selected( $settings['psi_strategy'], 'mobile' ); ?>><?php esc_html_e( 'Mobile (doporučeno)', 'palec-b-complex' ); ?></option>
+						<option value="desktop" <?php selected( $settings['psi_strategy'], 'desktop' ); ?>><?php esc_html_e( 'Desktop', 'palec-b-complex' ); ?></option>
+					</select>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_psi_min_performance"><?php esc_html_e( 'Min. Performance skóre (0–100)', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" min="1" max="100" class="small-text" id="palec_psi_min_performance"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_min_performance]"
+						value="<?php echo esc_attr( (string) $settings['psi_min_performance'] ); ?>" />
+					<p class="palec-field-desc"><?php esc_html_e( 'Pod tímto Lighthouse skóre přijde alert. Sledujeme také LCP/CLS, color-contrast a image audity (optimized/modern/responsive/offscreen).', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_psi_extra_urls"><?php esc_html_e( 'Další URL ke kontrole', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<textarea class="large-text code" rows="3" id="palec_psi_extra_urls"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_extra_urls]"
+						placeholder="https://example.cz/kontakt/"><?php echo esc_textarea( $settings['psi_extra_urls'] ); ?></textarea>
+					<p class="palec-field-desc"><?php esc_html_e( 'Homepage se kontroluje vždy. Sem případně klíčové šablony (1 URL na řádek). Pozor na kvóty API — u desítek webů stačí homepage.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'PageSpeed i mimo produkci', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[psi_on_non_production]" value="1" <?php checked( ! empty( $settings['psi_on_non_production'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+				</td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Settings of the "monitor" tab.
+	 *
+	 * @param array $settings Settings.
+	 */
+	private function render_tab_monitor( array $settings ) {
+		?>
+		<h2 class="title"><?php esc_html_e( 'E-mail', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="palec_alert_email"><?php esc_html_e( 'E-mail pro alerty', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="email" class="regular-text" id="palec_alert_email"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[alert_email]"
+						value="<?php echo esc_attr( $settings['alert_email'] ); ?>"
+						placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Kam chodí bezpečnostní upozornění (nový admin, změna role, změna e-mailu účtu), hlášení o změně wp-config/.htaccess a testovací e-mail z Nástrojů. Pokud pole necháte prázdné, použije se adresa „E-mail pro administraci“ z Nastavení → Obecné. Doporučujeme schránku agentury, ne osobní e-mail klienta — ať alerty neuletí nepovšimnuté.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_mail_from_name"><?php esc_html_e( 'Jméno odesílatele (From name)', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="text" class="regular-text" id="palec_mail_from_name"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[mail_from_name]"
+						value="<?php echo esc_attr( $settings['mail_from_name'] ); ?>"
+						placeholder="<?php echo esc_attr( wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) ); ?>" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Text, který příjemce vidí jako jméno odesílatele u mailů z webu (kontaktní formuláře, 2FA, WordPress notifikace). Prázdné = výchozí chování WordPressu / SMTP pluginu.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_mail_from_email"><?php esc_html_e( 'E-mail odesílatele (From)', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="email" class="regular-text" id="palec_mail_from_email"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[mail_from_email]"
+						value="<?php echo esc_attr( $settings['mail_from_email'] ); ?>"
+						placeholder="noreply@example.cz" />
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'Adresa v hlavičce From. Měla by být z domény webu (nebo domény povolené v SMTP), jinak maily padají do spamu. Vyžaduje zapnutý modul Kontrola odchozího e-mailu. Po změně vždy použijte „Odeslat testovací e-mail“.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+		<h2 class="title"><?php esc_html_e( 'Co hlídat', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Fatální PHP chyby', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_fatals]" value="1" <?php checked( ! empty( $settings['monitor_fatals'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Při E_ERROR / parse / compile chybě pošle mail se souborem, řádkem a URI. Zachytí pády pluginů po updatu dřív, než zavolá klient.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Chyby databáze', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_db_errors]" value="1" <?php checked( ! empty( $settings['monitor_db_errors'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Pokud WordPress na konci requestu hlásí wpdb->last_error, dostanete upozornění (nefunkční SQL, rozbitá tabulka, práva…).', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Souborový systém', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_filesystem]" value="1" <?php checked( ! empty( $settings['monitor_filesystem'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Kontroluje zapisovatelnost wp-content / uploads a čitelnost drop-inů (advanced-cache, object-cache).', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Zaseknutý .maintenance', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_maintenance]" value="1" <?php checked( ! empty( $settings['monitor_maintenance'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Každých 10 minut: pokud soubor .maintenance visí déle než limit níže, jde o typický nedokončený InfiniteWP/update — web je pro návštěvníky „v údržbě“ a vy byste se to jinak nedozvěděli.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="palec_monitor_maintenance_minutes"><?php esc_html_e( 'Limit údržby (minuty)', 'palec-b-complex' ); ?></label></th>
+				<td>
+					<input type="number" min="3" class="small-text" id="palec_monitor_maintenance_minutes"
+						name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_maintenance_minutes]"
+						value="<?php echo esc_attr( (string) $settings['monitor_maintenance_minutes'] ); ?>" />
+					<p class="palec-field-desc"><?php esc_html_e( 'Po kolika minutách existence .maintenance poslat alert. Doporučení: 10. Minimum 3.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Chyby aktualizací', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_updates]" value="1" <?php checked( ! empty( $settings['monitor_updates'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Hlásí WP_Error z upgraderu a selhání automatických aktualizací. Po úspěšném updatu navíc naplánuje brzkou kontrolu .maintenance.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Neočekávaně vypnuté pluginy', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_plugin_drops]" value="1" <?php checked( ! empty( $settings['monitor_plugin_drops'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Když plugin zmizí z active_plugins bez běžné deaktivace v adminu (pád, recovery mode, rozbitý update), přijde mail. Ruční Deaktivovat alert nespustí.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Kontrola WP Rocket', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_wp_rocket]" value="1" <?php checked( ! empty( $settings['monitor_wp_rocket'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Jen pokud je WP Rocket aktivní: chybějící WP_CACHE, advanced-cache.php nebo nezapisovatelná konfigurace.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Týdenní Site Health (jen problémy)', 'palec-b-complex' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[monitor_weekly_health]" value="1" <?php checked( ! empty( $settings['monitor_weekly_health'] ) ); ?> /> <?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?></label>
+					<p class="palec-field-desc"><?php esc_html_e( 'Jednou týdně spustí vybrané Site Health testy (PHP, SQL, HTTPS, cron, pluginy/šablony…). Mail odejde jen při critical/recommended, nebo když dozorce najde .maintenance / recent fatal / rozbitý Rocket / force-deactivated pluginy. Když je vše OK, mlčí.', 'palec-b-complex' ); ?></p>
+				</td>
+			</tr>
+		</table>
+		<h2 class="title"><?php esc_html_e( 'Aktualizace', 'palec-b-complex' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Automatické aktualizace B-Complexu', 'palec-b-complex' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="<?php echo esc_attr( Palec_Settings::OPTION_KEY ); ?>[auto_update]" value="1" <?php checked( ! empty( $settings['auto_update'] ) ); ?> />
+						<?php esc_html_e( 'Zapnuto', 'palec-b-complex' ); ?>
+					</label>
+					<p class="palec-field-desc">
+						<?php esc_html_e( 'WordPress sám nainstaluje novou verzi vydanou na GitHubu. Když volbu vypnete, aktualizujete ručně na stránce Pluginy.', 'palec-b-complex' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
 		<?php
 	}
 
